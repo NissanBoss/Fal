@@ -961,6 +961,8 @@ func (c *compiladorNucleo) integrada(nombre string, args []Expresion, ln int) *E
 		// despierta al hlt en vez de colarse antes y dejarlo dormido sin
 		// nadie que lo despierte.
 		e.bytes(0xFB, 0xF4)
+	case "borra_el_nucleo_y_sal":
+		return c.borraElNucleo(args, ln)
 	case "vacia_caches":
 		// wbinvd: lo que el procesador tiene en sus caches baja a la memoria.
 		// Hace falta para los aparatos que leen la memoria sin mirar las
@@ -1842,4 +1844,72 @@ func (c *compiladorNucleo) emitirTextos() {
 		e.d64(uint64(len(t)))
 		e.bytes([]byte(t)...)
 	}
+}
+
+// borraElNucleo es lo ultimo que hace un nucleo antes de apagar o reiniciar:
+// pone a cero sus pilas y sus globales, que desde Fal no se pueden borrar
+// porque el propio bucle que borra vive en ellas. Lo que se borra empieza
+// despues de los descriptores: las tablas de paginas del arranque, la IDT y el
+// TSS se quedan, porque son con lo que sigue corriendo esto. Con puerto 0
+// reinicia; con otro, manda el valor de 16 bits a ese puerto (el PM1a_CNT de
+// ACPI para apagar) y, si el ordenador sigue, se para sin volver a nada.
+func (c *compiladorNucleo) borraElNucleo(args []Expresion, ln int) *ErrorFal {
+	e := c.e
+	if err := c.dosValores(args[0], args[1]); err != nil {
+		return err
+	}
+	c.exige(rax, etiquetaNumero, ln, `"borra_el_nucleo_y_sal" necesita el puerto como numero.`, "")
+	c.exige(rcx, etiquetaNumero, ln, `"borra_el_nucleo_y_sal" necesita el valor como numero.`, "")
+	fuera := c.panico(ln, "El puerto y el valor de borra_el_nucleo_y_sal van de 0 a 65535.", "")
+	e.cmpImm(rdx, 0)
+	e.jcc(siMenor, fuera)
+	e.cmpImm(rdx, 65535)
+	e.jcc(siMayor, fuera)
+	e.cmpImm(rbx, 0)
+	e.jcc(siMenor, fuera)
+	e.cmpImm(rbx, 65535)
+	e.jcc(siMayor, fuera)
+	// Desde aqui no se toca la pila: rep stosq la va a dejar a cero.
+	e.mov(rsi, rdx)
+	e.bytes(0xFA) // cli
+	e.movSimbolo(rax, "pml4", 0)
+	e.bytes(0x0F, 0x22, 0xD8) // mov cr3, rax
+	e.movSimbolo(rdi, "descriptores_fin", 0)
+	e.movSimbolo(rcx, "fin_nucleo", 0)
+	e.sub(rcx, rdi)
+	e.shr(rcx, 3)
+	e.bytes(0x31, 0xC0)       // xor eax, eax
+	e.bytes(0xF3, 0x48, 0xAB) // rep stosq
+	// Los ceros tienen que llegar a la memoria de verdad y no quedarse en la
+	// cache, que es lo que se pierde al cortar la corriente.
+	e.bytes(0x0F, 0x09) // wbinvd
+	reinicia := e.nueva()
+	e.cmpImm(rsi, 0)
+	e.jcc(siIgual, reinicia)
+	e.mov(rdx, rsi)
+	e.mov(rax, rbx)
+	e.salePalabra()
+	esperaUnPoco(e)
+	e.bytes(0xFA, 0xF4, 0xEB, 0xFD) // cli; hlt; jmp al hlt
+	e.aqui(reinicia)
+	// Primero el controlador del teclado y luego el registro 0xCF9 del
+	// chipset: un portatil sin 8042 no hace caso a lo primero.
+	e.movImm(rdx, 0x64)
+	e.movImm(rax, 0xFE)
+	e.salePuerto()
+	esperaUnPoco(e)
+	e.movImm(rdx, 0xCF9)
+	e.movImm(rax, 2)
+	e.salePuerto()
+	esperaUnPoco(e)
+	e.movImm(rax, 0x0E)
+	e.salePuerto()
+	esperaUnPoco(e)
+	e.bytes(0xFA, 0xF4, 0xEB, 0xFD)
+	return nil
+}
+
+func esperaUnPoco(e *ensamblador) {
+	e.bytes(0xB9, 0x00, 0x00, 0x00, 0x04) // mov ecx, 64 millones
+	e.bytes(0xE2, 0xFE)                   // loop a si mismo
 }

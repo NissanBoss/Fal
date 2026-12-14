@@ -1156,3 +1156,44 @@ func TestNucleoUsaSoloFunciones(t *testing.T) {
 		}
 	}
 }
+
+// borra_el_nucleo_y_sal no vuelve: apaga con el PM1a_CNT de ACPI (0x604 con
+// el valor de S5 en las dos maquinas de QEMU) o reinicia, y con -no-reboot
+// las dos cosas cierran QEMU con 0. Si se quedara colgada, o si lo de antes
+// no hubiera salido por el puerto serie, la prueba falla.
+func TestNucleoBorraYSale(t *testing.T) {
+	qemu := buscarQemu()
+	if qemu == "" {
+		t.Skip("no hay QEMU instalado")
+	}
+	for _, caso := range []struct{ puerto, valor string }{{"1540", "8192"}, {"0", "0"}} {
+		programa := "guardada es 77\nescribe guardada\nborra_el_nucleo_y_sal con " + caso.puerto + " y " + caso.valor + "\nescribe \"sigue\"\n"
+		imagen, err := compilarImagen(programa, opcionesNucleo{prueba: true})
+		if err != nil {
+			t.Fatalf("no compila: %s (linea %d)", err.Mensaje, err.Linea)
+		}
+		carpeta := t.TempDir()
+		if e := os.WriteFile(filepath.Join(carpeta, "prueba.bin"), imagen, 0644); e != nil {
+			t.Fatal(e)
+		}
+		ctx, cancelar := context.WithTimeout(context.Background(), 30*time.Second)
+		orden := exec.CommandContext(ctx, qemu, "-kernel", "prueba.bin", "-display", "none",
+			"-serial", "file:serie.txt", "-no-reboot", "-device", "isa-debug-exit,iobase=0xf4,iosize=0x04")
+		orden.Dir = carpeta
+		e := orden.Run()
+		colgada := ctx.Err() != nil
+		cancelar()
+		datos, _ := os.ReadFile(filepath.Join(carpeta, "serie.txt"))
+		salida := strings.ReplaceAll(string(datos), "\r", "")
+		if colgada || e != nil || salida != "77\n" {
+			t.Errorf("con puerto %s no se va limpia: %q (error %v, colgada %v)", caso.puerto, salida, e, colgada)
+		}
+	}
+}
+
+func TestNucleoBorraSoloEnElNucleo(t *testing.T) {
+	_, err := compilarImagen("borra_el_nucleo_y_sal con 0 y 0\n", opcionesNucleo{programa: true})
+	if err == nil {
+		t.Error("un programa no puede borrar el nucleo")
+	}
+}

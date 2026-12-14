@@ -254,6 +254,7 @@ var integradasNucleo = map[string][2]int{
 	"desactiva_interrupciones": {0, 0},
 	"espera_interrupcion":      {0, 0},
 	"vacia_caches":             {0, 0},
+	"borra_el_nucleo_y_sal":    {2, 2},
 
 	"datos_de_arranque": {0, 0},
 	"final_del_nucleo":  {0, 0},
@@ -306,7 +307,7 @@ var soloEnElNucleo = map[string]bool{
 	"atiende_llamadas": true, "atiende_fallos": true, "incluye_programa": true,
 	"mapa_de_puertos": true, "inicio_de_la_entrada": true, "final_de_la_entrada": true,
 	"inicio_de_los_descriptores": true, "final_de_los_descriptores": true,
-	"tablas_al_entrar": true, "tablas_al_volver": true,
+	"tablas_al_entrar": true, "tablas_al_volver": true, "borra_el_nucleo_y_sal": true,
 }
 
 // recogerUsados mete en el programa las funciones de los archivos que trae
