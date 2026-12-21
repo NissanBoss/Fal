@@ -1,9 +1,12 @@
+<div align="center">
+
+<img src="docs/mascota/hola.svg" alt="Fal, un cernícalo, saluda con el ala" width="190">
+
 # Fal
 
-<img src="docs/mascota/hola.svg" alt="Fal, un cernícalo, saluda con el ala" width="150" align="right">
+Un lenguaje de programación en español, sin símbolos raros.<br>Un solo ejecutable, sin nada que instalar.
 
-Un lenguaje de programación en español, sin símbolos raros. Un solo ejecutable,
-sin nada que instalar.
+</div>
 
 ```fal
 tipo Perro hereda de Animal con nombre
@@ -17,7 +20,9 @@ para cada p en perros
 fin
 ```
 
-<img src="docs/snake.gif" alt="El juego de la serpiente corriendo en Fal" width="433">
+<p align="center">
+  <img src="docs/snake.gif" alt="El juego de la serpiente corriendo en Fal" width="433">
+</p>
 
 Eso es `ejemplos/snake.fal`, escrito entero en el lenguaje. **Y se puede jugar en
 el navegador**, con las flechas, sin instalar nada.
