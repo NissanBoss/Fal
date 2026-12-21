@@ -4,6 +4,16 @@ const PALABRAS = new Set(("agrega como comparte con continua de detente devuelve
   "nada no nuevo o padre para por pregunta quita relanza repite resto retorna si sino tipo usa " +
   "verdadero y veces hasta mayor menor que cada en desde").split(" "));
 
+export function nombresEscritos(codigo) {
+  const nombres = new Map();
+  for (const [p] of codigo.matchAll(/"[^"\n]*"?|#.*|[\p{L}_][\p{L}\p{N}_]*/gu)) {
+    if (p[0] === '"' || p[0] === "#") continue;
+    const llano = sinTildes(p);
+    if (!nombres.has(llano)) nombres.set(llano, p);
+  }
+  return nombres;
+}
+
 export function escapar(t) {
   return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -70,8 +80,21 @@ export function montarEditor(caja, alCambiar) {
   });
   area.addEventListener("focus", () => { atrapaTab = true; });
   repintar();
+  const marca = document.createElement("div");
+  marca.className = "marca-linea";
+  marca.hidden = true;
+  caja.prepend(marca);
   return {
     area,
+    marcar(linea, falla) {
+      marca.hidden = !linea;
+      if (!linea) return;
+      marca.classList.toggle("falla", !!falla);
+      marca.style.setProperty("--linea", linea - 1);
+      const marco = caja.parentElement;
+      const y = marca.offsetTop - marco.scrollTop;
+      if (y < 23 || y > marco.clientHeight - 69) marco.scrollTop += y - marco.clientHeight / 2;
+    },
     poner(texto) {
       area.value = texto;
       area.scrollLeft = 0;

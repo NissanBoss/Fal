@@ -45,7 +45,9 @@ nav.sitio .fila { max-width: none; padding: 0 24px; }
   #correr { margin-left: auto; }
 }
 @media (max-width: 420px) {
-  .herramientas .acciones { gap: 8px; }
+  .herramientas .acciones { gap: 8px; flex-wrap: wrap; }
+  .herramientas .acciones > .boton, .menu { flex: 1 1 40%; }
+  .menu .boton { width: 100%; }
   .herramientas .acciones .boton { padding-inline: 11px; }
   #correr { min-width: 0; flex: 1; }
 }
@@ -84,6 +86,11 @@ nav.sitio .fila { max-width: none; padding: 0 24px; }
 .marco-editor .editor { min-height: 100%; }
 @media (max-width: 860px) { .marco-editor { flex: none; height: 56vh; } }
 
+@media (max-width: 860px) {
+  .pasando .marco-editor { height: 32vh; }
+  .pasando .respuestas { display: none; }
+}
+
 .respuestas { border-top: 1px solid var(--borde); }
 .respuestas summary {
   cursor: pointer; padding: 9px 18px; font-size: 13.5px; color: var(--suave); list-style: none;
@@ -99,6 +106,26 @@ nav.sitio .fila { max-width: none; padding: 0 24px; }
   background: var(--papel); color: var(--tinta); font: 14px/1.5 var(--mono);
 }
 .respuestas p { margin: 0 18px 12px; font-size: 13px; color: var(--suave); }
+
+.pasos {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 18px; border-top: 1px solid var(--borde);
+}
+.pasos .boton { padding: 8px 13px; font-size: 14px; }
+.pasos .donde { margin-left: auto; font-size: 13px; color: var(--suave); }
+
+.variables {
+  flex: none; max-height: 42%; overflow: auto; padding: 4px 18px 12px;
+  border-bottom: 1px solid var(--borde); background: var(--caja);
+}
+@media (max-width: 860px) { .variables { max-height: 34vh; } }
+.variables h2 { margin: 10px 0 2px; font: italic 15px var(--serif); color: var(--suave); }
+.variables p { margin: 10px 0 4px; font-size: 13.5px; color: var(--suave); }
+.variables dl { display: grid; grid-template-columns: minmax(70px, max-content) 1fr; margin: 0; font: 14px/1.5 var(--mono); }
+.variables dt, .variables dd { margin: 0; padding: 3px 8px; border-radius: 4px; }
+.variables dt { padding-left: 0; color: var(--suave); }
+.variables dd { min-width: 0; overflow-wrap: anywhere; }
+.variables dd.nueva { background: var(--tierra-velo); }
 
 .salida {
   flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 16px 18px;
@@ -143,6 +170,7 @@ nav.sitio .fila { max-width: none; padding: 0 24px; }
       <div class="lista-ejemplos" id="listaEjemplos" hidden></div>
     </div>
     <button class="boton gris" id="compartir">Compartir</button>
+    <button class="boton gris" id="pasoAPaso" disabled>Paso a paso</button>
     <button class="boton lleno" id="correr" disabled>
       <svg viewBox="0 0 10 12" aria-hidden="true"><path d="M0 0l10 6-10 6z"/></svg><span>Cargando…</span>
     </button>
@@ -161,6 +189,12 @@ nav.sitio .fila { max-width: none; padding: 0 24px; }
         </div>
       </div>
     </div>
+    <div class="pasos" id="pasos" hidden>
+      <button class="boton lleno" id="siguiente">Siguiente</button>
+      <button class="boton gris" id="solo" aria-pressed="false">Avanzar solo</button>
+      <button class="boton gris" id="hastaElFinal">Hasta el final</button>
+      <span class="donde" id="donde" aria-live="polite"></span>
+    </div>
     <details class="respuestas" id="cajaRespuestas">
       <summary>Respuestas para <b>pregunta</b>, una por línea <span id="cuantasRespuestas"></span></summary>
       <textarea id="entradas" spellcheck="false" autocomplete="off" aria-label="Respuestas para pregunta"></textarea>
@@ -170,13 +204,14 @@ nav.sitio .fila { max-width: none; padding: 0 24px; }
 
   <section class="panel">
     <div class="cabeza">Resultado <span class="lejos estado" id="estado"></span></div>
+    <div class="variables" id="variables" hidden></div>
     <pre class="salida" id="salida" aria-live="polite"><span class="aviso">Pulsa «Ejecutar» para empezar.</span></pre>
     <div class="dibujo" id="lienzo"></div>
   </section>
 </main>
 
 <script type="module">
-import { montarEditor, aTextoDeEnlace, deTextoDeEnlace, ponerDibujo, escapar } from "./pintar.js";
+import { montarEditor, nombresEscritos, aTextoDeEnlace, deTextoDeEnlace, ponerDibujo, escapar } from "./pintar.js";
 
 const EJEMPLOS = [
   {
@@ -384,7 +419,7 @@ fin`,
     entradas: "50\n75\n88\n82\n85\n87"
   },
   {
-    nombre: "Los errores te enseñan",
+    nombre: "Los errores te enllaven",
     resumen: "Un error a propósito, para ver cómo avisa.",
     codigo: `nombre es "Ana"
 escribe nombree`,
@@ -432,7 +467,7 @@ const $salida = $("salida");
 const $correr = $("correr");
 const $lienzo = $("lienzo");
 const $estado = $("estado");
-const editor = montarEditor($("editor"), () => { guardarPrograma(); $salida.classList.add("vieja"); });
+const editor = montarEditor($("editor"), () => { guardarPrograma(); editor.marcar(0); $salida.classList.add("vieja"); });
 const $programa = editor.area;
 let elegido = -1;
 
@@ -470,6 +505,8 @@ $lista.addEventListener("keydown", (ev) => {
 });
 
 function ponerPrograma(codigo, entradas, nombre) {
+  if (corriendo) parar();
+  editor.marcar(0);
   editor.poner(codigo);
   $entradas.value = entradas || "";
   contarRespuestas();
@@ -591,16 +628,21 @@ function crearTrabajador() {
     const m = ev.data || {};
     if (m.tipo === "listo") {
       botonEn("ejecutar");
-      $correr.disabled = false;
+      $correr.disabled = $pasoAPaso.disabled = false;
       $estado.innerHTML = '<span class="teclas"><kbd>Ctrl</kbd> + <kbd>Intro</kbd> ejecuta</span>';
     } else if (m.tipo === "salida") {
       if (corriendo) pintarTrozo(m.texto);
+    } else if (m.tipo === "paso") {
+      if (corriendo && pasando) pintarPaso(m);
     } else if (m.tipo === "fin") {
       if (!corriendo) return;
       volcarPendiente();
+      const ultima = pasando ? lineaActual : 0;
       const avisar = alTerminar;
       pararInterfaz();
-      if (m.dibujo) ponerDibujo($lienzo, m.dibujo);
+      if (ultima && m.error) editor.marcar(ultima, true);
+      if (ultima) $lienzo.innerHTML = m.dibujo;
+      else if (m.dibujo) ponerDibujo($lienzo, m.dibujo);
       if (avisar) avisar({ salida: acumulada, error: m.error || "" });
       $salida.hidden = !!$lienzo.innerHTML && !$salida.textContent.trim();
     }
@@ -672,13 +714,14 @@ function botonEn(modo) {
 function pararInterfaz() {
   corriendo = false;
   alTerminar = null;
+  dejarDePasar();
   botonEn("ejecutar");
-  $correr.disabled = false;
+  $correr.disabled = $pasoAPaso.disabled = false;
   $estado.className = "lejos estado";
   $estado.innerHTML = '<span class="teclas"><kbd>Ctrl</kbd> + <kbd>Intro</kbd> ejecuta</span>';
 }
 
-function correrPrograma(programa, respuestas, avisar) {
+function correrPrograma(programa, respuestas, avisar, paso) {
   if (corriendo || $correr.disabled) return;
   corriendo = true;
   alTerminar = avisar;
@@ -688,13 +731,126 @@ function correrPrograma(programa, respuestas, avisar) {
   $salida.hidden = false;
   $salida.classList.remove("vieja");
   $lienzo.innerHTML = "";
+  editor.marcar(0);
+  $variables.hidden = true;
+  $pasoAPaso.disabled = true;
   botonEn("parar");
   const leeTeclas = /\btecla\b/.test(programa);
   $estado.className = "lejos estado" + (leeTeclas ? " teclado" : "");
-  $estado.textContent = leeTeclas ? "Las teclas van al programa" : "Ejecutando…";
+  $estado.textContent = leeTeclas ? "Las teclas van al programa" : paso ? "Paso a paso" : "Ejecutando…";
   $programa.blur();
-  trabajador.postMessage({ tipo: "correr", programa, respuestas });
+  if (paso) empezarAPasar(programa);
+  trabajador.postMessage({ tipo: "correr", programa, respuestas, paso });
 }
+
+const $pasoAPaso = $("pasoAPaso");
+const $variables = $("variables");
+const $siguiente = $("siguiente");
+const $solo = $("solo");
+const RITMO_SOLO = 700;
+let pasando = false;
+let esperando = false;
+let lineaActual = 0;
+let relojSolo = null;
+let dibujoPuesto = "";
+let escritos = new Map();
+let antes = new Map();
+
+function empezarAPasar(programa) {
+  pasando = true;
+  lineaActual = 0;
+  dibujoPuesto = "";
+  escritos = nombresEscritos(programa);
+  antes = new Map();
+  $programa.readOnly = true;
+  $variables.innerHTML = "";
+  $("pasos").hidden = false;
+  document.body.classList.add("pasando");
+  ponerSolo(false);
+  $siguiente.focus();
+}
+
+function dejarDePasar() {
+  if (!pasando) return;
+  pasando = esperando = false;
+  ponerSolo(false);
+  $programa.readOnly = false;
+  $("pasos").hidden = true;
+  document.body.classList.remove("pasando");
+  editor.marcar(0);
+}
+
+function ponerSolo(si) {
+  clearTimeout(relojSolo);
+  $solo.setAttribute("aria-pressed", si);
+  $solo.textContent = si ? "Pausa" : "Avanzar solo";
+  if (si) seguirUno();
+}
+
+function seguirUno() {
+  if (!esperando) return;
+  esperando = false;
+  trabajador.postMessage({ tipo: "sigue" });
+}
+
+function comoSeEscribe(nombre) {
+  return escritos.get(nombre) || nombre;
+}
+
+function pintarPaso({ linea, niveles, dibujo }) {
+  volcarPendiente();
+  esperando = true;
+  lineaActual = linea;
+  editor.marcar(linea);
+  $("donde").textContent = "Va a hacer la línea " + linea;
+  if (dibujo !== dibujoPuesto) $lienzo.innerHTML = dibujoPuesto = dibujo;
+
+  const ahora = new Map();
+  $variables.innerHTML = "";
+  niveles.forEach((nivel, i) => {
+    if (!nivel.variables.length && (nivel.nombre || niveles.length > 1)) return;
+    const h = document.createElement("h2");
+    h.textContent = nivel.nombre ? "Dentro de " + comoSeEscribe(nivel.nombre)
+      : niveles.length > 1 ? "Fuera" : "Variables";
+    $variables.appendChild(h);
+    if (!nivel.variables.length) {
+      const p = document.createElement("p");
+      p.textContent = "Todavía no hay ninguna.";
+      $variables.appendChild(p);
+      return;
+    }
+    const puestos = [...escritos.keys()];
+    nivel.variables.sort((a, b) => puestos.indexOf(a[0]) - puestos.indexOf(b[0]));
+    const lista = document.createElement("dl");
+    for (const [nombre, valor] of nivel.variables) {
+      const llave = (niveles.length - i) + " " + nivel.nombre + " " + nombre;
+      ahora.set(llave, valor);
+      const dt = document.createElement("dt");
+      const dd = document.createElement("dd");
+      dt.textContent = comoSeEscribe(nombre);
+      dd.textContent = valor;
+      dd.classList.toggle("nueva", antes.get(llave) !== valor);
+      lista.append(dt, dd);
+    }
+    $variables.appendChild(lista);
+  });
+  antes = ahora;
+  $variables.hidden = false;
+
+  if ($solo.getAttribute("aria-pressed") === "true") relojSolo = setTimeout(seguirUno, RITMO_SOLO);
+}
+
+$siguiente.addEventListener("click", () => {
+  if ($solo.getAttribute("aria-pressed") === "true") ponerSolo(false);
+  seguirUno();
+});
+$solo.addEventListener("click", () => ponerSolo($solo.getAttribute("aria-pressed") !== "true"));
+$("hastaElFinal").addEventListener("click", () => {
+  if (!esperando) return;
+  dejarDePasar();
+  $variables.hidden = true;
+  trabajador.postMessage({ tipo: "suelta" });
+});
 
 function parar(motivo) {
   if (!corriendo) return;
@@ -702,12 +858,12 @@ function parar(motivo) {
   olvidarPendiente();
   $salida.appendChild(document.createTextNode(typeof motivo === "string" ? motivo : "\n(parado)\n"));
   pararInterfaz();
-  $correr.disabled = true;
+  $correr.disabled = $pasoAPaso.disabled = true;
   $correr.querySelector("span").textContent = "Cargando…";
   crearTrabajador();
 }
 
-function ejecutar() {
+function ejecutar(paso) {
   if (corriendo) { parar(); return; }
   correrPrograma($programa.value, $entradas.value, r => {
     if (r.error) {
@@ -718,10 +874,11 @@ function ejecutar() {
     } else if (!acumulada.trim() && !$lienzo.innerHTML) {
       $salida.innerHTML = '<span class="aviso">El programa terminó sin escribir nada.</span>';
     }
-  });
+  }, paso);
 }
 
-$correr.addEventListener("click", ejecutar);
+$correr.addEventListener("click", () => ejecutar(false));
+$pasoAPaso.addEventListener("click", () => ejecutar(true));
 
 const NOMBRES_TECLA = {
   ArrowUp: "arriba", ArrowDown: "abajo",
@@ -737,12 +894,12 @@ function nombreDeTecla(e) {
 document.addEventListener("keydown", e => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
     e.preventDefault();
-    if (!$correr.disabled) ejecutar();
+    if (!$correr.disabled) ejecutar(false);
     return;
   }
   if (!corriendo || e.ctrlKey || e.metaKey || e.altKey) return;
   const t = nombreDeTecla(e);
-  if (!t) return;
+  if (!t || (pasando && (t === "intro" || t === "espacio"))) return;
   if (e.key.startsWith("Arrow") || e.key === " ") e.preventDefault();
   trabajador.postMessage({ tipo: "tecla", tecla: t });
 });

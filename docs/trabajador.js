@@ -18,6 +18,9 @@ self.onmessage = async ev => {
     return;
   }
 
+  if (m.tipo === "sigue") { self.falSigue(); return; }
+  if (m.tipo === "suelta") { self.falSuelta(); return; }
+
   if (m.tipo !== "correr") return;
 
   try {
@@ -32,7 +35,8 @@ self.onmessage = async ev => {
       m.programa,
       m.respuestas,
       texto => self.postMessage({ tipo: "salida", texto }),
-      r => self.postMessage({ tipo: "fin", error: r.error, dibujo: r.dibujo })
+      r => self.postMessage({ tipo: "fin", error: r.error, dibujo: r.dibujo }),
+      m.paso ? (linea, niveles, dibujo) => self.postMessage({ tipo: "paso", linea, niveles, dibujo }) : null
     );
   } catch (e) {
     self.postMessage({ tipo: "fin", error: "Algo se rompio por dentro: " + e });

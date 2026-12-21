@@ -7,6 +7,7 @@ import (
 )
 
 func (in *Interprete) ejecutar(ins Instruccion, mem *Memoria) (resultado, *ErrorFal) {
+	in.paso(ins.linea(), mem)
 	switch x := ins.(type) {
 
 	case *InsEscribe:
@@ -43,7 +44,7 @@ func (in *Interprete) ejecutar(ins Instruccion, mem *Memoria) (resultado, *Error
 			if !esVerdad(cond) {
 				return seguir, nil
 			}
-			sigue, r, err := in.bucle(x.Cuerpo, mem)
+			sigue, r, err := in.bucle(x.Cuerpo, mem, x.Ln)
 			if err != nil {
 				return seguir, err
 			}
@@ -63,7 +64,7 @@ func (in *Interprete) ejecutar(ins Instruccion, mem *Memoria) (resultado, *Error
 				nombreTipo(v)+".", x.Ln, "")
 		}
 		for i := int64(0); i < n.Int(); i++ {
-			sigue, r, err := in.bucle(x.Cuerpo, mem)
+			sigue, r, err := in.bucle(x.Cuerpo, mem, x.Ln)
 			if err != nil {
 				return seguir, err
 			}
@@ -103,7 +104,7 @@ func (in *Interprete) ejecutar(ins Instruccion, mem *Memoria) (resultado, *Error
 		}
 		for v := desde; (direccion > 0 && v <= hasta) || (direccion < 0 && v >= hasta); v += paso {
 			mem.guardar(x.Nombre, Entero(v))
-			sigue, r, err := in.bucle(x.Cuerpo, mem)
+			sigue, r, err := in.bucle(x.Cuerpo, mem, x.Ln)
 			if err != nil {
 				return seguir, err
 			}
@@ -124,7 +125,7 @@ func (in *Interprete) ejecutar(ins Instruccion, mem *Memoria) (resultado, *Error
 		}
 		for _, v := range elementos {
 			mem.guardar(x.Nombre, v)
-			sigue, r, err := in.bucle(x.Cuerpo, mem)
+			sigue, r, err := in.bucle(x.Cuerpo, mem, x.Ln)
 			if err != nil {
 				return seguir, err
 			}

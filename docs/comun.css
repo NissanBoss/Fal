@@ -140,6 +140,12 @@ nav.sitio .enlaces a[aria-current="page"]::after {
   border-right: 1px solid color-mix(in srgb, var(--tierra) 35%, transparent);
   font: 12.5px/var(--alto-linea) var(--mono); user-select: none; white-space: pre;
 }
+.marca-linea {
+  position: absolute; left: 0; right: 0; height: var(--alto-linea);
+  top: calc(16px + var(--linea) * var(--alto-linea));
+  background: var(--tierra-velo); box-shadow: inset 3px 0 var(--tierra); pointer-events: none;
+}
+.marca-linea.falla { background: color-mix(in srgb, var(--tierra) 28%, transparent); }
 .capas { position: relative; flex: 1; min-width: 0; overflow: hidden; }
 .capas pre, .capas textarea {
   margin: 0; padding: 16px 18px; border: 0;

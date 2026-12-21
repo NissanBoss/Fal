@@ -153,6 +153,17 @@ type Interprete struct {
 	// Eso es lo que permite escribir una partida de antemano y repetirla
 	// igual, y sin ello un juego no habria forma de probarlo.
 	teclado bool
+
+	// alPaso, si hay alguien mirando, se llama antes de cada linea y no
+	// vuelve hasta que esa persona quiere seguir. Vacio, no cuesta nada.
+	alPaso func(ln int, mem *Memoria)
+}
+
+// deFabrica son los numeros que ya estan puestos al empezar, con muchos
+// decimales para que se guarden como fraccion exacta.
+var deFabrica = map[string]string{
+	"pi": "3.14159265358979323846",
+	"e":  "2.71828182845904523536",
 }
 
 // conEntrada cambia de donde lee el programa, y de paso apaga el teclado: si
@@ -179,11 +190,9 @@ func nuevoInterprete(carpeta string, args []string) *Interprete {
 	in.tipoError = &Tipo{Nombre: "Error", Propios: []string{"mensaje", "clase", "linea", "pista"},
 		Metodos: map[string]*Funcion{}, EsError: true}
 	in.tipos["error"] = in.tipoError
-	// pi y e con muchos decimales, guardados como fraccion exacta.
-	pi, _ := NumDesdeTexto("3.14159265358979323846")
-	e, _ := NumDesdeTexto("2.71828182845904523536")
-	in.global.datos["pi"] = pi
-	in.global.datos["e"] = e
+	for nombre, texto := range deFabrica {
+		in.global.datos[nombre], _ = NumDesdeTexto(texto)
+	}
 	interpreteActual = in
 	return in
 }
@@ -292,7 +301,7 @@ func (in *Interprete) sinTiempo(ln int) *ErrorFal {
 }
 
 // bucle ejecuta el cuerpo y dice si hay que seguir dando vueltas.
-func (in *Interprete) bucle(cuerpo []Instruccion, mem *Memoria) (bool, resultado, *ErrorFal) {
+func (in *Interprete) bucle(cuerpo []Instruccion, mem *Memoria, ln int) (bool, resultado, *ErrorFal) {
 	if err := in.sinTiempo(0); err != nil {
 		return false, seguir, err
 	}
@@ -306,6 +315,9 @@ func (in *Interprete) bucle(cuerpo []Instruccion, mem *Memoria) (bool, resultado
 	case sigDevuelve:
 		return false, r, nil
 	}
+	// Se vuelve a la linea del bucle, y quien va paso a paso tiene que verlo:
+	// es lo que mas cuesta entender al empezar.
+	in.paso(ln, mem)
 	return true, seguir, nil
 }
 
