@@ -5,7 +5,7 @@ name: Pruebas
 
 on:
   push:
-    branches: [main, paso-a-paso]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
