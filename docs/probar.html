@@ -810,7 +810,8 @@ function pintarPaso({ linea, niveles, dibujo }) {
   niveles.forEach((nivel, i) => {
     if (!nivel.variables.length && (nivel.nombre || niveles.length > 1)) return;
     const h = document.createElement("h2");
-    h.textContent = nivel.nombre ? "Dentro de " + comoSeEscribe(nivel.nombre)
+    h.textContent = nivel.nombre === "donde nacio" ? "Donde nació esta función"
+      : nivel.nombre ? "Dentro de " + comoSeEscribe(nivel.nombre)
       : niveles.length > 1 ? "Fuera" : "Variables";
     $variables.appendChild(h);
     if (!nivel.variables.length) {

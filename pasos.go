@@ -15,6 +15,10 @@ import (
 // mandaria entera a la pagina en cada linea.
 const largoMuestra = 160
 
+// El nivel de en medio, cuando una funcion nacio dentro de otra y recuerda
+// las variables de aquella.
+const dondeNacio = "donde nacio"
+
 type variableVista struct{ Nombre, Valor string }
 
 // nivelVisto son las variables de un sitio: las de una funcion o, sin
@@ -39,7 +43,7 @@ func (in *Interprete) variablesA(mem *Memoria) []nivelVisto {
 		if m == mem && m.esFuncion && len(in.pila) > 0 {
 			nivel.Nombre = in.pila[len(in.pila)-1].Nombre
 		} else if m.esFuncion {
-			nivel.Nombre = "la funcion de fuera"
+			nivel.Nombre = dondeNacio
 		}
 		nombres := make([]string, 0, len(m.datos))
 		for n, v := range m.datos {
