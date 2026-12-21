@@ -1,5 +1,7 @@
 # Fal
 
+<img src="docs/mascota/hola.svg" alt="Fal, un cernícalo, saluda con el ala" width="150" align="right">
+
 Un lenguaje de programación en español, sin símbolos raros. Un solo ejecutable,
 sin nada que instalar.
 
