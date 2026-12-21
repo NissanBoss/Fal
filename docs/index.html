@@ -192,8 +192,18 @@ nav .enlaces a:hover { color: var(--tinta); }
   border-radius: 14px; box-shadow: var(--sombra);
 }
 @media (max-width: 520px) { .escena { padding: 22px 18px 18px; } }
-.cernicalo { position: absolute; right: 26px; bottom: calc(100% - 21px); width: 138px; pointer-events: none; }
-.cernicalo img { display: block; width: 100%; height: auto; }
+.cernicalo { position: absolute; right: 26px; bottom: calc(100% - 21px); width: 138px; padding: 0; background: none; border: 0; pointer-events: none; }
+.cernicalo img, .cernicalo svg { display: block; width: 100%; height: auto; }
+.cernicalo svg { overflow: visible; }
+.cernicalo .tacto {
+  position: absolute; inset: 0; pointer-events: auto; cursor: default; touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  clip-path: polygon(27% 5%, 45% 9%, 93% 2%, 100% 22%, 82% 65%, 68% 89%, 26% 100%, 0 97%, 15% 60%, 9% 30%);
+}
+/* un cursor no puede crecer poco a poco: encima de Fal se esconde y se dibuja otro igual */
+.flecha-fal { position: fixed; left: 0; top: 0; z-index: 11; visibility: hidden; pointer-events: none; transform-origin: 0 0; }
+.flecha-fal svg { display: block; margin: -2px 0 0 -2px; }
+.cernicalo.despierto .tacto, .sin-cursor, .sin-cursor * { cursor: none !important; }
 @media (max-width: 940px) {
   .escena { margin-top: 104px; }
   .cernicalo { width: 130px; right: 18px; bottom: calc(100% - 20px); }
@@ -587,10 +597,13 @@ footer .colofon { width: 100%; font-size: 13px; margin-top: 6px; }
       </div>
 
       <div class="escena" id="escena" aria-label="La misma línea en JavaScript y en Fal">
-        <picture class="cernicalo">
-          <source srcset="mascota/hola-quieto.svg" media="(prefers-reduced-motion: reduce)">
-          <img src="mascota/hola.svg" width="450" height="548" alt="Fal, un cernícalo, saluda con el ala">
-        </picture>
+        <button class="cernicalo" type="button" aria-label="Fal, un cernícalo, saluda con el ala. Acariciarlo">
+          <picture>
+            <source srcset="mascota/hola-quieto.svg" media="(prefers-reduced-motion: reduce)">
+            <img src="mascota/hola.svg" width="450" height="548" alt="">
+          </picture>
+          <span class="tacto"></span>
+        </button>
         <div class="renglon de-otro">
           <span class="versalitas">En JavaScript</span>
           <div class="linea">if (edad &gt; 18) {</div>
@@ -1205,6 +1218,48 @@ document.addEventListener("visibilitychange", () => {
 });
 representar(0);
 
+const $cernicalo = document.querySelector(".cernicalo");
+let fal = null;
+let viniendo = null;
+
+function traerFal() {
+  viniendo ??= Promise.all([
+    fetch("mascota/caricia.svg").then(r => r.ok ? r.text() : Promise.reject(r.status)),
+    import("./mascota/caricia.js"),
+  ]).catch(() => viniendo = null);
+  return viniendo;
+}
+
+async function despertarFal() {
+  const traido = await traerFal();
+  if (traido && !fal) {
+    const [dibujo, { despertar }] = traido;
+    $cernicalo.querySelector("picture").outerHTML = dibujo;
+    fal = despertar($cernicalo.querySelector("svg"), sinMovimiento);
+  }
+  return fal;
+}
+
+$cernicalo.addEventListener("pointerenter", traerFal, { once: true });
+$cernicalo.addEventListener("pointerdown", traerFal, { once: true });
+$cernicalo.addEventListener("focus", traerFal, { once: true });
+$cernicalo.addEventListener("click", async e => {
+  const f = await despertarFal();
+  if (e.pointerType === "mouse" && $cernicalo.matches(":hover")) f?.mueve(e);
+  f?.acaricia(e);
+});
+$cernicalo.addEventListener("pointermove", e => {
+  if (e.pointerType !== "mouse") return;
+  // cambiar el dibujo mientras saluda al entrar le cortaría el saludo a medias
+  if (fal) fal.mueve(e);
+  else if (performance.now() > 4000) {
+    // mientras llegaba el dibujo el ratón puede haberse ido
+    despertarFal().then(f => $cernicalo.matches(":hover") && f?.mueve(e));
+  }
+});
+$cernicalo.addEventListener("pointerleave", e => {
+  if (e.pointerType === "mouse") fal?.vete();
+});
 
 function dibujoDePuntos(caja, puntos) {
   let rayas = "";
