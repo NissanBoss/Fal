@@ -61,7 +61,7 @@ armar() {
     # "fal --probar" funcione recien descargado, que es lo que promete el
     # README y documentan LEEME y MANUAL.
     cp -r pruebas "$CARPETA/"
-    cp README.md LEEME.md MANUAL.md NOVEDADES.md LICENSE "$CARPETA/"
+    cp README.md LEEME.md MANUAL.md NUCLEO.md NOVEDADES.md LICENSE "$CARPETA/"
     echo "  $1"
 }
 

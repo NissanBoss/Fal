@@ -71,6 +71,7 @@ dale permiso de ejecución en Mac y Linux (`chmod +x fal`) y ejecútalo donde es
 ```bash
 fal programa.fal      ejecuta un programa
 fal                     abre la consola interactiva
+fal --empaqueta programa.fal   hace un ejecutable que funciona sin Fal
 fal --version           dice que version es esta
 fal --probar [carpeta]  ejecuta el banco de pruebas
 fal --editor [carpeta]  genera el coloreado para VS Code

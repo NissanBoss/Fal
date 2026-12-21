@@ -57,7 +57,7 @@ sacar un informe que cuadra al céntimo.
 
 Todo lo que se espera de un lenguaje de verdad: listas, diccionarios, conjuntos,
 funciones que se pasan como datos, clausuras, objetos con herencia, errores con
-clase, módulos, archivos, JSON, fechas, expresiones regulares e internet. Son 93
+clase, módulos, archivos, JSON, fechas, expresiones regulares e internet. Son 96
 funciones y 42 palabras.
 
 Tres cosas que lo separan de un lenguaje de juguete:
@@ -84,9 +84,13 @@ arregla:
      Pista: Quizas querias decir "nombre".
 ```
 
-**Trae de todo dentro.** El mismo ejecutable corre tus programas, pasa su propio
-banco de pruebas (`fal --probar`) y genera el coloreado para VS Code
+**Trae de todo dentro.** El mismo ejecutable corre tus programas, los convierte en
+un `.exe` que puedes pasarle a cualquiera (`fal --empaqueta juego.fal`), pasa su
+propio banco de pruebas (`fal --probar`) y genera el coloreado para VS Code
 (`fal --editor`).
+
+**Se ve por dentro.** En [el playground](https://fal-lang.org/probar.html) puedes ir
+paso a paso: se marca la línea que toca y las variables cambian al lado.
 
 ## Dibujar y jugar
 

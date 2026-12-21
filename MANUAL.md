@@ -35,6 +35,15 @@ Para comprobar que todo sigue bien después de tocar algo:
 fal --probar
 ```
 
+Para pasarle un programa a alguien que no tiene Fal:
+
+```bash
+fal --empaqueta juego.fal
+```
+
+Más abajo, en [Repartir tu programa](#repartir-tu-programa), está lo que viaja dentro y
+lo que no.
+
 Y para saber qué versión tienes delante, que es lo primero que hace falta cuando algo
 no va como dice la documentación:
 
@@ -495,6 +504,48 @@ Se usan igual que un objeto: `doble de mate con 21`.
 
 ---
 
+# Repartir tu programa
+
+`fal --empaqueta juego.fal` deja al lado un `juego.exe` (en Mac y en Linux, `juego` a
+secas). Es un solo archivo de unos 8 MB que funciona con doble clic, aunque quien lo
+reciba no haya oído hablar de Fal.
+
+Dentro van tu programa y los archivos que pida con `usa`. Si tu programa abre otros
+archivos, como un `.csv`, mándalos junto a él: los busca en su misma carpeta. Lo que
+escribas detrás al lanzarlo le llega con `argumentos`.
+
+Lo que conviene saber antes de mandarlo:
+
+- **Vale para el sistema donde lo haces.** Un `.exe` hecho en Windows no abre en un Mac.
+- **Tu programa se puede leer.** Va dentro tal cual, no cifrado: no pongas contraseñas.
+- **Windows avisará** de que no conoce al autor, porque no va firmado, y firmar cuesta
+  dinero cada año. Quien lo reciba tiene que pulsar «Más información» y «Ejecutar de
+  todas formas».
+
+Si algo está mal escrito, o falta un archivo de los que usa, no lo empaqueta y te dice
+en qué línea está.
+
+---
+
+# Ir paso a paso
+
+En [el playground](https://fal-lang.org/probar.html), el botón **Paso a paso** ejecuta el
+programa parándose antes de cada línea. Se marca la que va a hacer, y al lado están todas
+las variables con lo que valen; las que acaban de cambiar salen resaltadas. Dentro de una
+función ves las suyas aparte de las de fuera, y si dibujas con la tortuga el dibujo crece
+con cada paso.
+
+- **Siguiente** hace esa línea.
+- **Avanzar solo** va haciéndolas despacio, para mirar.
+- **Hasta el final** deja de pararse.
+
+Si el programa falla, se queda marcada la línea donde se rompió.
+
+Un bucle vuelve a su línea después de cada vuelta. Verlo volver es la mejor manera de
+entender por qué da una de más o una de menos.
+
+---
+
 # Todo lo que trae puesto (96 funciones)
 
 Todas se llaman igual: `nombre de dato` o `nombre con dato1 y dato2`.
@@ -888,16 +939,10 @@ Para ser honestos, esto es lo que Fal todavía no tiene frente a Python:
   unas **8,6 veces** más lento que Python nativo descontando el arranque (antes eran 55).
   Bajar de ahí es compilar a bytecode, y es el problema que menos molesta en la práctica.
 - **Paquetes de otra gente.** No hay un `pip` de Fal.
-- **Depurador** con puntos de parada y ejecución paso a paso.
+- **Depurador** con puntos de parada. Lo de ir paso a paso está, pero solo en el
+  playground y desde el principio del programa.
 - **Hilos y concurrencia.**
-- **Empaquetar tu programa como un `.exe`.** El intérprete sí es un único ejecutable
-  y no necesita nada instalado; lo que no sabe todavía es meter tu `.fal` dentro de
-  uno para que lo puedas repartir.
 
 Dicho eso, esa lista compara Fal con Python, que no es a lo que aspira. Lo que de
 verdad importa es otra cosa: ser el escalón que falta entre Scratch y un lenguaje de
-adulto. Medido con esa vara, lo que queda por hacer es esto:
-
-- **Ver el programa avanzar paso a paso**, con las variables cambiando al lado. Eso
-  sí haría falta, y no es lo mismo que un depurador con puntos de parada.
-- **Sonido.**
+adulto. Medido con esa vara, lo que queda por hacer es una cosa: **sonido**.

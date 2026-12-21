@@ -6,6 +6,45 @@ El automatismo de publicar coge de este archivo la sección de la versión que
 se está etiquetando y la pone como texto de la release, así que lo que
 escribas aquí es lo que lee quien vaya a descargarla.
 
+## v9
+
+**Ver tu programa por dentro.** En el playground hay un botón nuevo, «Paso a
+paso». El programa se para antes de cada línea, la marca, y al lado tienes las
+variables con lo que valen en ese momento. Puedes darle a Siguiente o dejar que
+avance solo, despacio. Si dibujas con la tortuga, el dibujo crece con cada
+paso, y si algo falla se queda marcada la línea donde se rompió.
+
+Era lo que más faltaba. Que un bucle vuelve arriba se explica en una frase y no
+se entiende hasta que lo ves volver.
+
+**Pasarle tu programa a quien no tiene Fal.** `fal --empaqueta juego.fal` hace
+un `juego.exe` que funciona con doble clic, con los archivos que uses dentro.
+En Mac y en Linux también, cada uno para su sistema. No va firmado, así que
+Windows avisará de que no conoce al autor, y tu programa va dentro tal cual:
+no metas contraseñas.
+
+**Programas que arrancan sin sistema operativo.** `fal --nucleo` compila un
+programa a código máquina y deja una imagen que un ordenador arranca sin nada
+debajo; `fal --arranca` la prueba en QEMU. No hace falta gcc ni nasm. Con esto
+está escrito [FalOS](https://fal-lang.org/falos), y lo que se puede hacer está
+en `NUCLEO.md`.
+
+**Avisa si pisas una constante.** Fal no distingue mayúsculas, así que `marco`
+y `MARCO` son la misma variable. Si escribes en una creyendo que es otra, ahora
+te lo dice antes de empezar.
+
+**Tres funciones nuevas,** para trabajar con archivos que no son texto:
+`lee_bytes`, `anexa_bytes` y `compila_programa`.
+
+**Arreglado:**
+
+- `pide` con una dirección mal escrita, como un `%` suelto, tumbaba el
+  intérprete entero. Ahora es un error de los normales.
+- En el playground, `pide` ya no sale a internet: el programa de otro, abierto
+  con un enlace, podía llamar a cualquier servidor desde tu conexión.
+- Cargar un ejemplo en el playground mientras otro corría mezclaba las salidas
+  de los dos.
+
 ## v8.1
 
 Un arreglo de empaquetado. El lenguaje no cambia.
