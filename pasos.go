@@ -34,8 +34,6 @@ func (in *Interprete) paso(ln int, mem *Memoria) {
 	}
 }
 
-// variablesA devuelve lo que se ve desde donde va el programa, de dentro
-// hacia fuera.
 func (in *Interprete) variablesA(mem *Memoria) []nivelVisto {
 	var niveles []nivelVisto
 	for m := mem; m != nil; m = m.padre {

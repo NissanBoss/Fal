@@ -6,7 +6,6 @@ import (
 	"testing"
 )
 
-// recorrer apunta en que linea se para el programa y que variables se ven.
 func recorrer(t *testing.T, fuente string) []string {
 	t.Helper()
 	in := nuevoInterprete(".", nil)

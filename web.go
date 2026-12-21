@@ -24,8 +24,8 @@ package main
 //
 // "alPaso" es para ir paso a paso y puede faltar. Se llama antes de cada
 // linea con su numero, las variables que se ven y lo que lleva dibujado la
-// tortuga, y el programa se queda parado hasta que la pagina llame a falSigue, o a falSuelta si ya no quiere
-// parar mas.
+// tortuga, y el programa se queda parado hasta que la pagina llame a
+// falSigue, o a falSuelta si ya no quiere parar mas.
 //
 // Esto corre dentro de un worker (ver docs/trabajador.js), asi que un bucle
 // largo ya no congela la pagina y no hace falta cortar por tiempo.
@@ -81,7 +81,6 @@ func mandar(o ordenPaso) any {
 	return nil
 }
 
-// pararEn cuenta a la pagina por donde va el programa y espera a que diga.
 func pararEn(in *Interprete, alPaso js.Value) func(int, *Memoria) {
 	return func(ln int, mem *Memoria) {
 		in.salida.Flush()

@@ -26,7 +26,6 @@ import (
 	"strings"
 )
 
-// Lo ultimo del archivo: cuanto mide el paquete y esta marca.
 const marcaPaquete = "\x00fal-paquete-v1\x00"
 
 type paquete struct {
@@ -179,7 +178,6 @@ func escribirPaquete(base, salida string, p *paquete) error {
 	return os.WriteFile(salida, b.Bytes(), 0755)
 }
 
-// leerPaquete devuelve el programa que lleva pegado un ejecutable, o nada.
 func leerPaquete(ruta string) (*paquete, error) {
 	f, e := os.Open(ruta)
 	if e != nil {

@@ -130,8 +130,6 @@ func ejecutarArchivo(ruta string, args []string) int {
 	return ejecutarFuente(in, fuente, strings.TrimSuffix(ruta, filepath.Ext(ruta)))
 }
 
-// ejecutarFuente corre el programa y deja su dibujo, si lo hay, en
-// <dibujo>.svg.
 func ejecutarFuente(in *Interprete, fuente, dibujo string) int {
 	err := correrFuente(in, fuente)
 	in.salida.Flush()
