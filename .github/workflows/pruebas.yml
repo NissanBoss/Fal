@@ -1,0 +1,28 @@
+name: Pruebas
+
+# En los tres sistemas, porque --empaqueta y el teclado son distintos en cada
+# uno y en casa solo hay Windows.
+
+on:
+  push:
+    branches: [main, paso-a-paso]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.sistema }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: stable
+      - run: go vet ./...
+      - run: go test -v -run "Empaquet|Pisa|Paquete" .
+      - run: go test ./...
