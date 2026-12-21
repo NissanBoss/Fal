@@ -135,6 +135,10 @@ nav.sitio .fila { max-width: none; padding: 0 24px; }
 .salida.vieja { opacity: .45; }
 .salida .error { color: var(--tierra); }
 .salida .aviso { color: var(--suave); font: italic 16px var(--serif); }
+.salida .cernicalo { display: block; height: auto; }
+.salida .aviso .cernicalo { width: min(300px, 80%); margin: 20px 0 0; }
+.salida .error + .cernicalo { width: 104px; margin: 22px 0 0; }
+@media (max-width: 860px) { .salida .aviso .cernicalo { width: 210px; } }
 @media (max-width: 860px) { .salida { min-height: 200px; max-height: 60vh; } }
 .panel .dibujo { padding: 8px 18px 18px; border-top: 1px dashed var(--borde); }
 .panel .dibujo:not(:empty) { flex: 1; min-height: 0; }
@@ -205,7 +209,7 @@ nav.sitio .fila { max-width: none; padding: 0 24px; }
   <section class="panel">
     <div class="cabeza">Resultado <span class="lejos estado" id="estado"></span></div>
     <div class="variables" id="variables" hidden></div>
-    <pre class="salida" id="salida" aria-live="polite"><span class="aviso">Pulsa «Ejecutar» para empezar.</span></pre>
+    <pre class="salida" id="salida" aria-live="polite"><span class="aviso">Pulsa «Ejecutar» para empezar.<img class="cernicalo" src="mascota/programa.svg" width="648" height="510" alt=""></span></pre>
     <div class="dibujo" id="lienzo"></div>
   </section>
 </main>
@@ -466,6 +470,7 @@ const $entradas = $("entradas");
 const $salida = $("salida");
 const $correr = $("correr");
 const $lienzo = $("lienzo");
+const BIENVENIDA = $salida.innerHTML;
 const $estado = $("estado");
 const editor = montarEditor($("editor"), () => { guardarPrograma(); editor.marcar(0); $salida.classList.add("vieja"); });
 const $programa = editor.area;
@@ -513,7 +518,7 @@ function ponerPrograma(codigo, entradas, nombre) {
   $("cajaRespuestas").open = !!entradas;
   $("nombreEjemplo").textContent = nombre ? "· " + nombre : "";
   $salida.classList.remove("vieja");
-  $salida.innerHTML = '<span class="aviso">Pulsa «Ejecutar» para empezar.</span>';
+  $salida.innerHTML = BIENVENIDA;
   $lienzo.innerHTML = "";
   guardarPrograma();
 }
@@ -871,7 +876,11 @@ function ejecutar(paso) {
       const s = document.createElement("span");
       s.className = "error";
       s.textContent = (acumulada && !acumulada.endsWith("\n") ? "\n" : "") + r.error.replace(/^\n+/, "");
-      $salida.appendChild(s);
+      const triste = new Image(330, 512);
+      triste.className = "cernicalo";
+      triste.alt = "";
+      triste.src = "mascota/fallo.svg";
+      $salida.append(s, triste);
     } else if (!acumulada.trim() && !$lienzo.innerHTML) {
       $salida.innerHTML = '<span class="aviso">El programa terminó sin escribir nada.</span>';
     }

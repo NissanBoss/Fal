@@ -46,6 +46,9 @@ pre.orden {
   padding: 14px 18px; margin: 12px 0; font-size: 14.5px; overflow-x: auto; max-width: 40em;
 }
 
+.bloque .cernicalo { float: right; width: 330px; height: auto; margin: 54px 0 0 30px; }
+@media (max-width: 1040px) { .bloque .cernicalo { float: none; display: block; width: 250px; margin: 0 0 22px; } }
+
 .todavia { max-width: 40em; padding-left: 20px; font-size: 16.5px; }
 .todavia li { margin: 8px 0; }
 .todavia li::marker { color: var(--tierra); }

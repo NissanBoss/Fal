@@ -192,6 +192,12 @@ nav .enlaces a:hover { color: var(--tinta); }
   border-radius: 14px; box-shadow: var(--sombra);
 }
 @media (max-width: 520px) { .escena { padding: 22px 18px 18px; } }
+.cernicalo { position: absolute; right: 26px; bottom: calc(100% - 21px); width: 138px; pointer-events: none; }
+.cernicalo img { display: block; width: 100%; height: auto; }
+@media (max-width: 940px) {
+  .escena { margin-top: 104px; }
+  .cernicalo { width: 130px; right: 18px; bottom: calc(100% - 20px); }
+}
 .escena .renglon { position: relative; }
 .escena .renglon + .renglon { margin-top: 30px; }
 .escena .linea {
@@ -581,6 +587,10 @@ footer .colofon { width: 100%; font-size: 13px; margin-top: 6px; }
       </div>
 
       <div class="escena" id="escena" aria-label="La misma línea en JavaScript y en Fal">
+        <picture class="cernicalo">
+          <source srcset="mascota/hola-quieto.svg" media="(prefers-reduced-motion: reduce)">
+          <img src="mascota/hola.svg" width="450" height="548" alt="Fal, un cernícalo, saluda con el ala">
+        </picture>
         <div class="renglon de-otro">
           <span class="versalitas">En JavaScript</span>
           <div class="linea">if (edad &gt; 18) {</div>
