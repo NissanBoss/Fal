@@ -34,3 +34,12 @@ func prepararConsola() bool {
 	r, _, _ := ponerModo.Call(uintptr(manejador), uintptr(modo|habilitarSecuencias))
 	return r != 0
 }
+
+// consolaSoloMia dice si la ventana se abrio solo para este programa, que
+// es lo que pasa con doble clic. Desde un cmd tambien esta apuntado el cmd.
+func consolaSoloMia() bool {
+	var procesos [2]uint32
+	cuantos, _, _ := syscall.NewLazyDLL("kernel32.dll").NewProc("GetConsoleProcessList").
+		Call(uintptr(unsafe.Pointer(&procesos[0])), uintptr(len(procesos)))
+	return cuantos == 1
+}

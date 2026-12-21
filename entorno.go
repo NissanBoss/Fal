@@ -631,6 +631,7 @@ func registrarSistema() {
 		}
 		in.salida.Flush()
 		soltarTeclado() // os.Exit no deja correr ningun defer
+		alSalir()
 		os.Exit(codigo)
 		return nil, nil
 	})

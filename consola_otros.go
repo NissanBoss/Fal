@@ -6,3 +6,5 @@ package main
 // siempre, asi que no hay nada que preparar.
 
 func prepararConsola() bool { return true }
+
+func consolaSoloMia() bool { return false }

@@ -417,9 +417,7 @@ func indice(pos Valor, largo int, ln int) (int, *ErrorFal) {
 // Otros archivos
 
 func (in *Interprete) cargar(ruta, apodo string, ln int) *ErrorFal {
-	if !strings.HasSuffix(ruta, ".fal") {
-		ruta += ".fal"
-	}
+	ruta = conExtension(ruta)
 	completa, _ := filepath.Abs(in.rutaDe(ruta))
 
 	if ya, hay := in.cargados[completa]; hay {
@@ -429,13 +427,17 @@ func (in *Interprete) cargar(ruta, apodo string, ln int) *ErrorFal {
 		return nil
 	}
 
-	datos, e := os.ReadFile(completa)
-	if e != nil {
+	fuente, hay := in.dentro[claveUsado(in.raiz, completa)]
+	if !hay {
+		datos, e := os.ReadFile(completa)
+		fuente, hay = string(datos), e == nil
+	}
+	if !hay {
 		return nuevoError(`No encontre el archivo "`+ruta+`".`, ln,
 			`Se busca al lado de tu programa, en "`+in.carpeta+`".`, ClaseArchivo)
 	}
 
-	piezas, err := leer(quitarBOM(string(datos)))
+	piezas, err := leer(quitarBOM(fuente))
 	if err != nil {
 		return err
 	}
@@ -480,6 +482,23 @@ func (in *Interprete) cargar(ruta, apodo string, ln int) *ErrorFal {
 	in.cargados[completa] = objeto
 	in.global.datos[apodo] = objeto
 	return nil
+}
+
+func conExtension(ruta string) string {
+	if !strings.HasSuffix(ruta, ".fal") {
+		ruta += ".fal"
+	}
+	return ruta
+}
+
+// claveUsado es la ruta de un archivo vista desde la carpeta del programa.
+// Es lo unico que sigue valiendo en el ordenador de otro.
+func claveUsado(raiz, completa string) string {
+	relativa, e := filepath.Rel(raiz, completa)
+	if e != nil {
+		return ""
+	}
+	return filepath.ToSlash(relativa)
 }
 
 func quitarBOM(s string) string { return strings.TrimPrefix(s, "\ufeff") }

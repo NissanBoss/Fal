@@ -21,6 +21,20 @@ func main() {
 // arrancar va aparte porque os.Exit se salta los defer. Saliendo en un solo
 // sitio, el de dejar la terminal como estaba se ejecuta siempre.
 func arrancar(args []string) int {
+	yo, e := os.Executable()
+	if e == nil {
+		p, e := leerPaquete(yo)
+		if e != nil {
+			fmt.Fprintln(os.Stderr, "No puedo arrancar: "+e.Error()+". Prueba a descargarlo otra vez.")
+			return 1
+		}
+		if p != nil {
+			defer soltarTeclado()
+			devolverTerminalSiCortan()
+			return ejecutarPaquete(p, yo, args)
+		}
+	}
+
 	// Si el programa uso "tecla", la terminal se quedo en modo directo y hay
 	// que devolverla como estaba o el shell se queda sin eco.
 	defer soltarTeclado()
@@ -49,6 +63,16 @@ func arrancar(args []string) int {
 				filtro = args[2]
 			}
 			return probar(carpeta, filtro)
+		case "--empaqueta":
+			if len(args) < 2 {
+				fmt.Fprintln(os.Stderr, "Falta el programa:   fal --empaqueta juego.fal")
+				return 1
+			}
+			salida := ""
+			if len(args) > 2 {
+				salida = args[2]
+			}
+			return empaquetar(args[1], salida)
 		case "--nucleo", "--arranca":
 			if len(args) < 2 {
 				fmt.Fprintln(os.Stderr, "Falta el programa:   fal "+args[0]+" sistema.fal")
@@ -80,6 +104,7 @@ func ayuda() {
 	fmt.Println(`
   fal programa.fal        ejecuta un programa
   fal                     abre la consola interactiva
+  fal --empaqueta programa.fal   hace un ejecutable que funciona sin Fal
   fal --version           dice que version es esta
   fal --probar [carpeta]  ejecuta el banco de pruebas
   fal --editor [carpeta]  genera el coloreado para VS Code
@@ -102,11 +127,17 @@ func ejecutarArchivo(ruta string, args []string) int {
 	in := nuevoInterprete(filepath.Dir(completa), args)
 
 	avisarChoques(os.Stderr, filepath.Base(ruta), fuente)
+	return ejecutarFuente(in, fuente, strings.TrimSuffix(ruta, filepath.Ext(ruta)))
+}
+
+// ejecutarFuente corre el programa y deja su dibujo, si lo hay, en
+// <dibujo>.svg.
+func ejecutarFuente(in *Interprete, fuente, dibujo string) int {
 	err := correrFuente(in, fuente)
 	in.salida.Flush()
 	// El dibujo se guarda aunque el programa reviente: lo que llego a
 	// dibujar antes de fallar suele ser justo lo que hay que mirar.
-	guardarDibujo(in, strings.TrimSuffix(ruta, filepath.Ext(ruta))+".svg")
+	guardarDibujo(in, dibujo+".svg")
 	if err != nil {
 		mostrarError(err, fuente)
 		return 1

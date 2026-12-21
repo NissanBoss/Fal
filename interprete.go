@@ -136,7 +136,13 @@ type Interprete struct {
 	carpeta    string
 	argumentos []string
 	cargados   map[string]Valor
-	pila       []Marco
+
+	// En un programa empaquetado, los archivos de "usa" van dentro del
+	// ejecutable. Las claves son sus rutas vistas desde raiz.
+	raiz   string
+	dentro map[string]string
+
+	pila []Marco
 
 	// Tope de tiempo. En el navegador hace falta: sin el, un bucle sin
 	// salida colgaria la pestaña. Con la hora a cero no se comprueba nada,

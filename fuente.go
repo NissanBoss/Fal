@@ -24,6 +24,9 @@ var soportaSecuencias bool
 // tambien el generador del editor y le vendra bien al navegador.
 var version = "sin publicar"
 
+// alSalir es lo ultimo que se hace antes de cerrar, tambien con "termina".
+var alSalir = func() {}
+
 func correrFuente(in *Interprete, fuente string) *ErrorFal {
 	piezas, err := leer(fuente)
 	if err != nil {
