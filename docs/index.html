@@ -196,8 +196,8 @@ nav .enlaces a:hover { color: var(--tinta); }
 .cernicalo img, .cernicalo svg { display: block; width: 100%; height: auto; }
 .cernicalo svg { overflow: visible; }
 .cernicalo .tacto {
-  position: absolute; inset: 0; pointer-events: auto; cursor: default; touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
+  position: absolute; inset: 0; pointer-events: auto; cursor: default; touch-action: pan-y;
+  -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   clip-path: polygon(27% 5%, 45% 9%, 93% 2%, 100% 22%, 82% 65%, 68% 89%, 26% 100%, 0 97%, 15% 60%, 9% 30%);
 }
 /* un cursor no puede crecer poco a poco: encima de Fal se esconde y se dibuja otro igual */
@@ -1221,6 +1221,8 @@ representar(0);
 const $cernicalo = document.querySelector(".cernicalo");
 let fal = null;
 let viniendo = null;
+let dedo = null;
+let conDedo = false;
 
 function traerFal() {
   viniendo ??= Promise.all([
@@ -1240,15 +1242,39 @@ async function despertarFal() {
   return fal;
 }
 
+// sin ratón no hay un paso por encima que avise, y el primer toque llegaría antes que el dibujo
+if (matchMedia("(hover: none)").matches) addEventListener("load", traerFal);
 $cernicalo.addEventListener("pointerenter", traerFal, { once: true });
-$cernicalo.addEventListener("pointerdown", traerFal, { once: true });
+$cernicalo.addEventListener("pointerdown", async e => {
+  conDedo = e.pointerType !== "mouse";
+  if (!conDedo || dedo) return;
+  dedo = e;
+  $cernicalo.setPointerCapture(e.pointerId);
+  const f = await despertarFal();
+  f?.toca(dedo ?? e);
+  if (!dedo) f?.suelta();
+});
+for (const acaba of ["pointerup", "pointercancel"]) {
+  $cernicalo.addEventListener(acaba, e => {
+    if (e.pointerId !== dedo?.pointerId) return;
+    dedo = null;
+    fal?.suelta();
+  });
+}
+$cernicalo.addEventListener("contextmenu", e => conDedo && e.preventDefault());
 $cernicalo.addEventListener("focus", traerFal, { once: true });
 $cernicalo.addEventListener("click", async e => {
+  // al levantar el dedo el navegador manda además un clic, y con el teclado viene sin detail
+  if (conDedo && e.detail) return;
   const f = await despertarFal();
   if (e.pointerType === "mouse" && $cernicalo.matches(":hover")) f?.mueve(e);
   f?.acaricia(e);
 });
 $cernicalo.addEventListener("pointermove", e => {
+  if (e.pointerId === dedo?.pointerId) {
+    dedo = e;
+    fal?.arrastra(e);
+  }
   if (e.pointerType !== "mouse") return;
   // cambiar el dibujo mientras saluda al entrar le cortaría el saludo a medias
   if (fal) fal.mueve(e);

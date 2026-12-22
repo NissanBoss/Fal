@@ -1,10 +1,12 @@
 // Fal no reproduce una animación: cada pieza cuelga de un muelle, y por eso
-// responde a por dónde le pasa el cursor y a qué velocidad.
+// responde a por dónde le pasa el cursor o el dedo y a qué velocidad.
 
 const PASADA = 1.2;
 const CUELLO = 212;
 const SACUDIDA = 0.5;
 const CIERRE = 3.1;
+// un toque de nada también tiene que verse
+const TOQUE = 0.5;
 // lo que mide la flecha de Windows al lado de la nuestra: por ahí se cambia una por otra
 const NATURAL = 0.62;
 
@@ -64,7 +66,7 @@ export function despertar(fal, quieto) {
   const mano = { x: 206, y: 66 };
   let antes = { x: 206, y: 66 };
   let velocidad = 0;
-  let encima = false, conRaton = false, aLaVista = false, relevo = false;
+  let encima = false, conRaton = false, conDedo = false, aLaVista = false, relevo = false;
   const raton = { x: 0, y: 0 };
   let ahora = 0, reloj = 0, cuadro = 0;
   let empieza = -9, hasta = -9, movido = -9, corazones = 0, soltadas = true, orilla = 1;
@@ -240,6 +242,7 @@ export function despertar(fal, quieto) {
     reloj = t;
     if (dt > 0) {
       ahora += dt;
+      if (conDedo) hasta = ahora + 1;
       pinta(dt);
     }
     cuadro = encima || (aLaVista && !relevo) || volando.length || ahora - hasta < CIERRE ? requestAnimationFrame(paso) : 0;
@@ -249,6 +252,14 @@ export function despertar(fal, quieto) {
     if (cuadro || quieto) return;
     reloj = performance.now();
     cuadro = requestAnimationFrame(paso);
+  }
+
+  function empezar() {
+    antes = { ...mano };
+    velocidad = 0;
+    empieza = ahora;
+    hasta = ahora;
+    corazones = ahora + 0.15;
   }
 
   function sitio(e) {
@@ -295,18 +306,41 @@ export function despertar(fal, quieto) {
         cuadro = setTimeout(() => { hasta = -9; pose(); }, 2600);
         return;
       }
-      if (ahora >= hasta) {
-        antes = { ...mano };
-        velocidad = 0;
-        empieza = ahora;
-        hasta = ahora;
-        corazones = ahora + 0.15;
-      }
+      if (ahora >= hasta) empezar();
       hasta = Math.min(Math.max(hasta, ahora) + PASADA * (hasta > ahora ? 2 : 3), ahora + PASADA * 6);
       soltadas = false;
       if (!encima) conRaton = false;
       aparece();
       anda();
+    },
+    // con el dedo no hay flecha que enseñar: se acaricia donde se toca y mientras se toca
+    toca(e) {
+      sitio(e);
+      if (quieto) {
+        clearTimeout(cuadro);
+        hasta = 9;
+        pose();
+        return;
+      }
+      if (aLaVista) ensenar(false);
+      encima = conRaton = false;
+      if (ahora >= hasta) empezar();
+      conDedo = true;
+      soltadas = false;
+      anda();
+    },
+    arrastra(e) {
+      if (!conDedo) return;
+      sitio(e);
+      movido = ahora;
+    },
+    suelta() {
+      if (quieto) {
+        cuadro = setTimeout(() => { hasta = -9; pose(); }, TOQUE * 1000);
+        return;
+      }
+      conDedo = false;
+      hasta = Math.max(ahora, empieza + TOQUE);
     },
     mueve(e) {
       if (quieto) return;
