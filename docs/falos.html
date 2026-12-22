@@ -119,6 +119,16 @@
     con lo que costó.</p>
     <ol class="dias" reversed>
       <li>
+        <div class="pantalla"><img src="falos/dia-51.png" width="960" height="600" loading="lazy" alt="fal-lang.org abierta con https en una ventana de FalOS, con el aviso de que aún no comprueba quién contesta"></div>
+        <p class="cuando versalitas">Día 51 · 22 de diciembre</p>
+        <h3>https, y siete fallos míos menos</h3>
+        <p>El navegador de FalOS abre páginas cifradas con TLS 1.3, y si alguien
+        cambia un bit por el camino, tira lo que llega. Aún no comprueba el
+        certificado, así que lo avisa en cada página: es lo siguiente. Y un chequeo
+        de seguridad encontró siete fallos, ya arreglados. El más serio: se podía
+        cambiar por dónde arranca el pendrive sin que cambiara su huella.</p>
+      </li>
+      <li>
         <div class="pantalla"><img src="falos/dia-50.png" width="960" height="600" loading="lazy" alt="La primera página web de la historia, World Wide Web, abierta en una ventana de FalOS"></div>
         <p class="cuando versalitas">Día 50 · 21 de diciembre</p>
         <h3>La primera página web de la historia, abierta en FalOS</h3>
@@ -614,8 +624,8 @@ fal --arranca sistema.fal</pre>
     <h2>Lo que no hace todavía</h2>
     <ul class="todavia">
       <li>En un ordenador de verdad solo se ha probado en un portátil, y allí la red no se ha probado: la tarjeta Intel solo ha funcionado en QEMU.</li>
-      <li>De la red sabe poco: <code>ping</code>, y que un programa mande un mensaje y espere la respuesta. Ni webs ni descargas.</li>
-      <li>Los programas se compilan fuera. Dentro de FalOS todavía no se puede escribir uno.</li>
+      <li>El navegador solo enseña texto: ni imágenes, ni vídeo, ni enlaces que se pulsen. Y con https cifra, pero aún no comprueba quién contesta.</li>
+      <li>Dentro de FalOS se programa con un trozo de Fal: sin decimales, ni listas, ni objetos.</li>
       <li>Es para aprender cómo funciona un sistema por dentro y probar ideas, no para usarlo cada día.</li>
     </ul>
     <p>La lista entera, con el porqué de cada cosa, está en el
