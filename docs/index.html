@@ -1228,7 +1228,7 @@ function traerFal() {
   viniendo ??= Promise.all([
     fetch("mascota/caricia.svg").then(r => r.ok ? r.text() : Promise.reject(r.status)),
     // el navegador lo guarda diez minutos: sin cambiar el número, a la página nueva le toca el viejo
-    import("./mascota/caricia.js?2"),
+    import("./mascota/caricia.js?3"),
   ]).catch(() => viniendo = null);
   return viniendo;
 }

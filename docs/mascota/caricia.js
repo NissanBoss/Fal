@@ -142,7 +142,10 @@ export function despertar(fal, quieto) {
       m.talla.x = conRaton ? NATURAL : 0;
       m.talla.v = m.flecha.x = m.flecha.v = 0;
     }
-    if (!aLaVista || relevo) ensenar(true);
+    if (aLaVista && !relevo) return;
+    ensenar(true);
+    // el primer fotograma puede llegar sin pintar nada, y la flecha salía un instante donde se fue la última vez
+    apunta(mano.x, mano.y, false, 0);
   }
 
   function pinta(dt) {
