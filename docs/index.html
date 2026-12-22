@@ -102,7 +102,7 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-padding-top: 76px; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: 60px; }
 
 * { scrollbar-width: thin; scrollbar-color: var(--borde) transparent; }
 ::-webkit-scrollbar { width: 11px; height: 11px; }
@@ -155,6 +155,8 @@ nav .centro { display: flex; align-items: center; gap: 24px; height: 60px; }
 nav .enlaces { display: flex; gap: 24px; margin-left: auto; font-size: 15px; }
 nav .enlaces a { color: var(--suave); text-decoration: none; }
 nav .enlaces a:hover { color: var(--tinta); }
+body > :not(nav) { transition: opacity .2s; }
+.de-viaje > :not(nav) { opacity: 0; }
 @media (max-width: 640px) {
   nav .enlaces { gap: 16px; }
   nav .enlaces a.opcional { display: none; }
@@ -1507,6 +1509,57 @@ $programa.addEventListener("keydown", e => {
 
 repintar();
 ponerSalida(EJEMPLOS[0].salida);
+
+const $barra = document.querySelector("nav");
+let tramo = 0;
+
+function deslizar(hasta, dura, curva) {
+  const desde = scrollY;
+  const empieza = performance.now();
+  cancelAnimationFrame(tramo);
+  return new Promise(listo => {
+    tramo = requestAnimationFrame(function paso(t) {
+      const parte = Math.min(Math.max((t - empieza) / dura, 0), 1);
+      scrollTo(0, desde + (hasta - desde) * curva(parte));
+      if (parte < 1) tramo = requestAnimationFrame(paso);
+      else listo();
+    });
+  });
+}
+
+async function viajar(enlace) {
+  const $sitio = document.querySelector(enlace.hash);
+  const meta = () => Math.min($sitio.offsetTop - $barra.offsetHeight + 1, document.documentElement.scrollHeight - innerHeight);
+  const falta = meta() - scrollY;
+  // antes de moverse: el botón de atrás vuelve a donde estabas en este momento
+  if (location.hash !== enlace.hash) history.pushState(null, "", enlace.hash);
+  if (Math.abs(falta) < innerHeight * 2) {
+    await deslizar(meta(), 700, x => x < 0.5 ? 4 * x ** 3 : 1 - (2 - 2 * x) ** 3 / 2);
+  } else {
+    // de lejos, pasar por todas las secciones marea y gasta las animaciones que esperan a que llegues a ellas
+    const poco = Math.sign(falta) * 140;
+    document.body.classList.add("de-viaje");
+    await deslizar(scrollY + poco, 200, x => x * x);
+    scrollTo(0, meta() - poco);
+    document.body.classList.remove("de-viaje");
+    await deslizar(meta(), 650, x => 1 - (1 - x) ** 3);
+  }
+  location.replace(enlace.hash);
+}
+
+for (const enlace of document.querySelectorAll('a[href^="#"]')) {
+  enlace.addEventListener("click", e => {
+    if (sinMovimiento || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    viajar(enlace);
+  });
+}
+for (const suya of ["wheel", "pointerdown", "keydown"]) {
+  addEventListener(suya, () => {
+    cancelAnimationFrame(tramo);
+    document.body.classList.remove("de-viaje");
+  }, { passive: true });
+}
 
 const $escalera = document.querySelector(".escalera");
 if ("IntersectionObserver" in window && !sinMovimiento) {
