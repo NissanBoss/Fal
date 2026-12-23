@@ -120,6 +120,16 @@
     con lo que costó.</p>
     <ol class="dias" reversed>
       <li>
+        <div class="pantalla"><img src="falos/dia-52.png" width="960" height="600" loading="lazy" alt="fal-lang.org abierta con https en una ventana de FalOS, y en verde: Es quien dice ser, lo firma ISRG Root X1"></div>
+        <p class="cuando versalitas">Día 52 · 23 de diciembre</p>
+        <h3>web ya sabe con quién habla</h3>
+        <p>El navegador comprueba el certificado antes de pedir la página, y te dice
+        quién responde por ella. Si es de otra web, ha caducado o no lo firma nadie
+        conocido, corta sin pedir nada, y no hay botón de continuar de todas formas.
+        Se fía de 107 autoridades de la lista de Firefox. El núcleo solo le dice qué
+        día es; la hora, no.</p>
+      </li>
+      <li>
         <div class="pantalla"><img src="falos/dia-51.png" width="960" height="600" loading="lazy" alt="fal-lang.org abierta con https en una ventana de FalOS, con el aviso de que aún no comprueba quién contesta"></div>
         <p class="cuando versalitas">Día 51 · 22 de diciembre</p>
         <h3>https, y siete fallos míos menos</h3>
@@ -625,7 +635,7 @@ fal --arranca sistema.fal</pre>
     <h2>Lo que no hace todavía</h2>
     <ul class="todavia">
       <li>En un ordenador de verdad solo se ha probado en un portátil, y allí la red no se ha probado: la tarjeta Intel solo ha funcionado en QEMU.</li>
-      <li>El navegador solo enseña texto: ni imágenes, ni vídeo, ni enlaces que se pulsen. Y con https cifra, pero aún no comprueba quién contesta.</li>
+      <li>El navegador solo enseña texto: ni imágenes, ni vídeo, ni enlaces que se pulsen. Con https comprueba quién contesta, pero no se entera de si un certificado se ha anulado antes de tiempo.</li>
       <li>Dentro de FalOS se programa con un trozo de Fal: sin decimales, ni listas, ni objetos.</li>
       <li>Es para aprender cómo funciona un sistema por dentro y probar ideas, no para usarlo cada día.</li>
     </ul>
