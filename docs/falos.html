@@ -120,6 +120,15 @@
     con lo que costó.</p>
     <ol class="dias" reversed>
       <li>
+        <div class="pantalla"><img src="falos/dia-53.png" width="960" height="600" loading="lazy" alt="Una ventana de FalOS: tor se ha conectado a un repetidor de Tor, ha comprobado que es él y avisa de que aún no te esconde"></div>
+        <p class="cuando versalitas">Día 53 · 24 de diciembre</p>
+        <h3>FalOS llama a la puerta de Tor</h3>
+        <p>Un programa nuevo, <code>tor</code>, llama a uno de los 183 repetidores que se
+        sabe, comprueba que es él y que no hay nadie en medio, y se presentan. Y cuelga:
+        es solo la puerta, y todavía no te esconde. El repetidor ve tu dirección, y para
+        que nadie sepa a la vez quién eres y adónde vas hacen falta tres en fila.</p>
+      </li>
+      <li>
         <div class="pantalla"><img src="falos/dia-52.png" width="960" height="600" loading="lazy" alt="fal-lang.org abierta con https en una ventana de FalOS, y en verde: Es quien dice ser, lo firma ISRG Root X1"></div>
         <p class="cuando versalitas">Día 52 · 23 de diciembre</p>
         <h3>web ya sabe con quién habla</h3>
@@ -636,6 +645,7 @@ fal --arranca sistema.fal</pre>
     <ul class="todavia">
       <li>En un ordenador de verdad solo se ha probado en un portátil, y allí la red no se ha probado: la tarjeta Intel solo ha funcionado en QEMU.</li>
       <li>El navegador solo enseña texto: ni imágenes, ni vídeo, ni enlaces que se pulsen. Con https comprueba quién contesta, pero no se entera de si un certificado se ha anulado antes de tiempo.</li>
+      <li>El programa <code>tor</code> llega al primer repetidor y cuelga: aún no te esconde de nadie.</li>
       <li>Dentro de FalOS se programa con un trozo de Fal: sin decimales, ni listas, ni objetos.</li>
       <li>Es para aprender cómo funciona un sistema por dentro y probar ideas, no para usarlo cada día.</li>
     </ul>
