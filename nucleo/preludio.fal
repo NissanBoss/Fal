@@ -90,12 +90,16 @@ fin
 # nucleo_casilla es por donde va el aviso en la pantalla.
 nucleo_casilla es 1
 
-funcion nucleo_panico con mensaje y donde
+funcion nucleo_panico con mensaje y donde y pista
     nucleo_rojo
     nucleo_di con "X  "
     nucleo_di_valor con mensaje
     nucleo_di con "\n\n"
     nucleo_di con donde
+    si largo de pista es mayor que 0
+        nucleo_di con "\n\nPista: "
+        nucleo_di con pista
+    fin
     nucleo_di con "\n"
     congela
 fin

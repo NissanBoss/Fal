@@ -355,7 +355,10 @@ iba a ejecutar y qué dirección quiso tocar.
   archivo y nada más: ni globales ni constantes, porque el sistema y un programa
   que usen el mismo archivo tendrían cada uno las suyas en otro sitio, y eso no
   se ve leyendo el código. La ruta se cuenta desde la carpeta del archivo que se
-  compila. Los programas aparte siguen yendo con `incluye_programa`.
+  compila. En la imagen solo entran las que alguien llama, así que traer un
+  archivo grande para usar una función no pesa más. Ojo: si una que nadie llama
+  tiene un fallo de los que se ven al compilar, no saldrá hasta que la llames.
+  Los programas aparte siguen yendo con `incluye_programa`.
 
 Si usas algo de esto, `fal --nucleo` lo dice al compilar, con la línea.
 

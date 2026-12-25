@@ -1139,6 +1139,31 @@ escribe dobla de (dobla de 1)
 	}
 }
 
+// Traer un archivo para usar una de sus funciones no mete las demas, pero si
+// las que esa necesita, esten antes o despues.
+func TestNucleoUsaSoloLoQueLlamas(t *testing.T) {
+	de := func(sobra string) map[string]string {
+		return map[string]string{"cuentas.fal": "funcion cuatro con x\n    devuelve dobla de (dobla de x)\nfin\n" +
+			"funcion dobla con x\n    devuelve x mas x\nfin\n" + sobra}
+	}
+	programa := "usa \"cuentas.fal\"\nescribe cuatro de 5\n"
+	var medidas []int
+	for _, sobra := range []string{"", "funcion nadie con x\n    escribe \"nadie me llama\"\n    devuelve cuatro de x\nfin\n"} {
+		imagen, err := compilarImagen(programa, opcionesNucleo{prueba: true, leer: leerDe(de(sobra))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		medidas = append(medidas, len(imagen))
+	}
+	if medidas[0] != medidas[1] {
+		t.Errorf("una funcion que nadie llama ocupa: %d bytes sin ella y %d con ella", medidas[0], medidas[1])
+	}
+	salida, reventado := arrancarConProgramas(t, programa, de(""))
+	if reventado || salida != "20\n" {
+		t.Errorf("faltan funciones de las que si se llaman:\n%q", salida)
+	}
+}
+
 func TestNucleoUsaSoloFunciones(t *testing.T) {
 	archivos := map[string]string{
 		"global.fal": "cuenta es 3\nfuncion dobla con x\n    devuelve x mas x\nfin\n",

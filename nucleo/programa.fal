@@ -72,7 +72,7 @@ fin
 
 # Un programa que revienta no se lleva nada por delante: cuenta que paso, de
 # la linea que va delante del salto, y sale con un 1.
-funcion nucleo_panico con mensaje y donde
+funcion nucleo_panico con mensaje y donde y pista
     nucleo_escribe_texto con mensaje
     llama_al_sistema con 1 y 32
     para cada letra en donde

@@ -49,13 +49,14 @@ type funcionNucleo struct {
 	lineas []string
 	ruta   string
 	usaEn  int
+	usada  bool
 }
 
 type bucleNucleo struct{ sigue, sale etiqueta }
 
 type panicoPendiente struct {
-	sitio          etiqueta
-	mensaje, donde string
+	sitio                 etiqueta
+	mensaje, donde, pista string
 }
 
 type compiladorNucleo struct {
@@ -188,7 +189,11 @@ func compilarImagen(fuente string, op opcionesNucleo) ([]byte, *ErrorFal) {
 	}
 	c.terminarFuncion()
 
-	for _, f := range c.orden {
+	// La lista crece mientras se recorre: de un archivo que se trae con "usa"
+	// solo entran las funciones que alguien llama. Con todas, el navegador y
+	// el programa de Tor de FalOS cargaban con cuentas ajenas y no cabian.
+	for i := 0; i < len(c.orden); i++ {
+		f := c.orden[i]
 		c.lineas, c.enPreludio, c.ruta = lineasUsuario, f.preludio, f.ruta
 		if f.preludio {
 			c.lineas = lineasPreludio
@@ -389,7 +394,9 @@ func (c *compiladorNucleo) recogerFunciones(programa []Instruccion, preludio boo
 		nueva := &funcionNucleo{nombre: nombre, params: params, cuerpo: f.Cuerpo, linea: f.Ln,
 			entrada: c.e.nueva(), preludio: preludio, lineas: lineas, ruta: ruta, usaEn: usaEn}
 		c.funciones[nombre] = nueva
-		c.orden = append(c.orden, nueva)
+		if ruta == "" {
+			c.orden = append(c.orden, nueva)
+		}
 	}
 	return nil
 }
@@ -532,7 +539,7 @@ func (c *compiladorNucleo) terminarFuncion() {
 
 	for _, p := range c.pendientes {
 		e.aqui(p.sitio)
-		c.llamarPanico(p.mensaje, p.donde)
+		c.llamarPanico(p.mensaje, p.donde, p.pista)
 	}
 }
 
@@ -573,20 +580,23 @@ func (c *compiladorNucleo) hueco() int32 {
 // se arma aqui, al compilar, con la linea del programa dentro: en la
 // maquina no hay archivo fuente que consultar.
 func (c *compiladorNucleo) panico(linea int, mensaje, pista string) etiqueta {
-	donde := c.donde(linea, pista)
-	llave := mensaje + "\x00" + donde
+	donde := c.donde(linea)
+	if c.programa {
+		pista = "" // un programa que revienta solo dice la linea
+	}
+	llave := mensaje + "\x00" + donde + "\x00" + pista
 	if l, hay := c.yaAvisado[llave]; hay {
 		return l
 	}
 	l := c.e.nueva()
 	c.yaAvisado[llave] = l
-	c.pendientes = append(c.pendientes, panicoPendiente{l, mensaje, donde})
+	c.pendientes = append(c.pendientes, panicoPendiente{l, mensaje, donde, pista})
 	return l
 }
 
-func (c *compiladorNucleo) llamarPanico(mensaje, donde string) {
+func (c *compiladorNucleo) llamarPanico(mensaje, donde, pista string) {
 	e := c.e
-	for _, t := range []string{mensaje, donde} {
+	for _, t := range []string{mensaje, donde, pista} {
 		e.movSimbolo(rdx, c.texto(t), 0)
 		e.push(rdx)
 		e.movImm(rax, etiquetaTexto)

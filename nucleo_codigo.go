@@ -134,10 +134,12 @@ func (c *compiladorNucleo) instruccion(ins Instruccion) *ErrorFal {
 		}
 		e.push(rdx)
 		e.push(rax)
-		e.movSimbolo(rdx, c.texto(c.donde(ln, "")), 0)
-		e.push(rdx)
-		e.movImm(rax, etiquetaTexto)
-		e.push(rax)
+		for _, t := range []string{c.donde(ln), ""} {
+			e.movSimbolo(rdx, c.texto(t), 0)
+			e.push(rdx)
+			e.movImm(rax, etiquetaTexto)
+			e.push(rax)
+		}
 		e.call(c.funciones["nucleo_panico"].entrada)
 
 	case *InsComparte:
@@ -800,11 +802,21 @@ func (c *compiladorNucleo) llamada(nombre string, args []Expresion, ln int) *Err
 		e.push(rdx)
 		e.push(rax)
 	}
+	c.haceFalta(f)
 	e.call(f.entrada)
 	if len(args) > 0 {
 		e.addImm(rsp, int32(16*len(args)))
 	}
 	return nil
+}
+
+// haceFalta pone en la cola de compilar una funcion traida con "usa". Las del
+// propio archivo se compilan siempre, para que un error no se esconda.
+func (c *compiladorNucleo) haceFalta(f *funcionNucleo) {
+	if f.ruta != "" && !f.usada {
+		f.usada = true
+		c.orden = append(c.orden, f)
+	}
 }
 
 func (c *compiladorNucleo) integrada(nombre string, args []Expresion, ln int) *ErrorFal {
@@ -1146,6 +1158,7 @@ func (c *compiladorNucleo) atiende(args []Expresion, ln int) *ErrorFal {
 			"Una interrupcion llega sin datos. Lo que necesite, que lo lea de una global o de un puerto.",
 			ClaseValor)
 	}
+	c.haceFalta(f)
 	c.atenciones[nombre] = true
 
 	if err := c.expr(args[0]); err != nil {
@@ -1190,6 +1203,7 @@ func (c *compiladorNucleo) funcionQueAtiende(arg Expresion, integrada string, da
 	if len(f.params) != datos {
 		return "", nuevoError(`"`+nombre+`" tiene que pedir `+itoa(datos)+` datos para "`+integrada+`".`, ln, "", ClaseValor)
 	}
+	c.haceFalta(f)
 	return nombre, nil
 }
 
@@ -1472,7 +1486,7 @@ func (c *compiladorNucleo) region(args []Expresion, ln int) *ErrorFal {
 }
 
 // donde arma la parte del aviso que cuenta en que linea fue.
-func (c *compiladorNucleo) donde(linea int, pista string) string {
+func (c *compiladorNucleo) donde(linea int) string {
 	donde := "linea " + itoa(linea)
 	if c.enPreludio {
 		donde += " del preludio"
@@ -1482,9 +1496,6 @@ func (c *compiladorNucleo) donde(linea int, pista string) string {
 	}
 	if linea >= 1 && linea <= len(c.lineas) {
 		donde += " |  " + strings.TrimSpace(c.lineas[linea-1])
-	}
-	if pista != "" {
-		donde += "\n\nPista: " + pista
 	}
 	return donde
 }
@@ -1500,8 +1511,8 @@ func (c *compiladorNucleo) emitirRutinas() {
 	e.movSimbolo(rsp, "pila_tope", 0)
 	e.movSimbolo(rax, "pila_suelo", 0)
 	e.guardaAbs("suelo", rax)
-	c.llamarPanico("Demasiadas llamadas, una dentro de otra: se acabo la pila.",
-		"Pista: una funcion que se llama a si misma necesita un caso en el que deja de hacerlo.")
+	c.llamarPanico("Demasiadas llamadas, una dentro de otra: se acabo la pila.", "",
+		"una funcion que se llama a si misma necesita un caso en el que deja de hacerlo.")
 
 	if !c.programa {
 		// Todo lo que corre antes de cambiar a las tablas del nucleo, o despues
