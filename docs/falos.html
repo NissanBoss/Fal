@@ -120,6 +120,16 @@
     con lo que costó.</p>
     <ol class="dias" reversed>
       <li>
+        <div class="pantalla"><img src="falos/dia-56.png" width="960" height="600" loading="lazy" alt="web en FalOS pregunta a la página de Tor si llega por Tor, y contesta que sí. En la barra de arriba pone: todo sale por Tor"></div>
+        <p class="cuando versalitas">Día 56 · 27 de diciembre</p>
+        <h3>FalOS navega por Tor</h3>
+        <p><code>web</code> ya sale por el circuito, y la página de Tor lo confirma: la
+        dirección que ve es la del tercer repetidor. Desde que abres <code>tor</code> y pulsas
+        intro, el núcleo no deja salir nada por otro lado, ni siquiera la pregunta al DNS. Si
+        Tor se cae, no hay internet. Esconde tu dirección, pero no es el Tor Browser: si te
+        juegas algo, usa ese.</p>
+      </li>
+      <li>
         <div class="pantalla"><img src="falos/dia-55.png" width="960" height="600" loading="lazy" alt="La ventana de tor en FalOS con un circuito de tres repetidores, y el tercero viéndonos llegar desde la dirección del segundo"></div>
         <p class="cuando versalitas">Día 55 · 26 de diciembre</p>
         <h3>Tres repetidores, y ninguno lo sabe todo</h3>
@@ -665,7 +675,7 @@ fal --arranca sistema.fal</pre>
     <ul class="todavia">
       <li>En un ordenador de verdad solo se ha probado en un portátil, y allí la red no se ha probado: la tarjeta Intel solo ha funcionado en QEMU.</li>
       <li>El navegador solo enseña texto: ni imágenes, ni vídeo, ni enlaces que se pulsen. Con https comprueba quién contesta, pero no se entera de si un certificado se ha anulado antes de tiempo.</li>
-      <li>El programa <code>tor</code> hace circuitos de tres repetidores, pero <code>web</code> no pasa por ellos: navegando aún no te esconde.</li>
+      <li>Por Tor esconde tu dirección, pero no te mezcla con los demás como hace el Tor Browser, y nadie de fuera ha revisado el código. No abre direcciones <code>.onion</code>.</li>
       <li>Dentro de FalOS se programa con un trozo de Fal: sin decimales, ni listas, ni objetos.</li>
       <li>Es para aprender cómo funciona un sistema por dentro y probar ideas, no para usarlo cada día.</li>
     </ul>
