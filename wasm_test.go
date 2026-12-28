@@ -237,6 +237,70 @@ verdadero`
 	}
 }
 
+// Las que solo se guardan una vez al principio van escritas en el codigo. Las
+// demas no pueden, aunque lo parezcan.
+func TestWebFijas(t *testing.T) {
+	salida := correrEnNode(t, `
+usa "lee.fal"
+TOPE es 3
+FONDO es menos 9223372036854775807
+SI_O_NO es verdadero
+SALUDO es "hola"
+NADIE es nada
+cambia es 1
+repetida es 1
+repetida es 2
+compartida es 5
+otra es 6
+corta es reserva con TOPE por 2 y 1
+cambiada es reserva con 2 y 1
+funcion mueve
+    comparte compartida y otra
+    compartida es compartida mas 1
+    otra es "texto"
+fin
+funcion tapada con TOPE
+    devuelve TOPE
+fin
+funcion tapada_dentro
+    corta es "ab"
+    devuelve elemento 2 de corta
+fin
+funcion lee_tarde
+    devuelve tarde
+fin
+escribe lee_tarde
+tarde es 8
+escribe lee_tarde
+cambia es 2
+mueve
+cambiada es reserva con 2
+elemento 2 de cambiada es menos 7
+elemento menos 1 de corta es 200
+escribe TOPE por TOPE
+escribe FONDO
+escribe SI_O_NO y verdadero
+escribe SALUDO
+escribe NADIE
+escribe cambia
+escribe repetida
+escribe compartida
+escribe otra
+escribe elemento 2 de cambiada
+escribe elemento 6 de corta
+escribe largo de corta
+escribe tapada con 40
+escribe tapada_dentro
+escribe lee_de_fuera
+elemento 1 de corta es 256
+`, "", map[string]string{"lee.fal": "funcion lee_de_fuera\n    devuelve TOPE mas elemento 6 de corta\nfin"})
+	esperado := "nada\n8\n9\n-9223372036854775807\nverdadero\nhola\nnada\n2\n2\n6\ntexto\n-7\n200\n6\n40\n98\n203\n" +
+		"X Ese numero no cabe en un elemento de esta region."
+	if !strings.HasPrefix(salida, esperado) {
+		t.Errorf("salio:\n%s", salida)
+	}
+}
+
 func TestWebRevienta(t *testing.T) {
 	limite := "x es 9223372036854775807\nm es menos x menos 1\nr es reserva con 3 y 1\n"
 	casos := []struct{ programa, aviso string }{

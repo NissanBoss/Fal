@@ -158,6 +158,7 @@ type compiladorWeb struct {
 	textos    map[string]int64
 	datos     []byte
 	ofrecidas []*funcionNucleo
+	fijas     map[string]fija
 
 	// Lo de la funcion que se esta compilando.
 	params int
@@ -167,6 +168,17 @@ type compiladorWeb struct {
 }
 
 type bucleWeb struct{ sigue, sale int }
+
+// fija es una global que se guarda una sola vez, antes de que corra ninguna
+// funcion. De una constante se sabe el valor y de una region, lo que mide cada
+// elemento, y con eso sobran casi todas las comprobaciones. El ajedrez lee el
+// tablero y nombra las piezas millones de veces por segundo.
+type fija struct {
+	valor Valor
+	ancho int32 // sinAncho si no es una region
+}
+
+const sinAncho = -1
 
 // compilarWeb devuelve el .wasm. leer es como se llega a los archivos de "usa".
 func compilarWeb(fuente string, leer func(string) (string, error)) ([]byte, *ErrorFal) {
@@ -178,6 +190,7 @@ func compilarWeb(fuente string, leer func(string) (string, error)) ([]byte, *Err
 	c := &compiladorWeb{
 		recogida: nuevaRecogida("En la web", integradasWeb, func() etiqueta { return 0 }, leer),
 		textos:   map[string]int64{},
+		fijas:    map[string]fija{},
 	}
 	if err := c.recogerUsados(programa); err != nil {
 		return nil, err
@@ -188,6 +201,8 @@ func compilarWeb(fuente string, leer func(string) (string, error)) ([]byte, *Err
 	if err := c.recogerGlobales(programa, false); err != nil {
 		return nil, err
 	}
+
+	c.recogerFijas(programa)
 
 	c.lineas = strings.Split(fuente, "\n")
 	propias := c.lineas
@@ -216,6 +231,98 @@ func compilarWeb(fuente string, leer func(string) (string, error)) ([]byte, *Err
 		cuerpos = append(cuerpos, cuerpo)
 	}
 	return c.modulo(cuerpos), nil
+}
+
+// recogerFijas mira solo el principio del programa, hasta la primera linea que
+// haga algo mas que guardar un valor escrito o pedir una region.
+func (c *compiladorWeb) recogerFijas(programa []Instruccion) {
+	cambian, compartidas := map[string]bool{}, map[string]bool{}
+	for _, f := range c.funciones {
+		recogerNombres(f.cuerpo, map[string]bool{}, compartidas)
+	}
+	resto := sinFunciones(programa)
+	for len(resto) > 0 {
+		if _, es := resto[0].(*InsUsa); !es {
+			g, es := resto[0].(*InsGuarda)
+			if !es {
+				break
+			}
+			n, es := g.Objetivo.(*ExNombre)
+			if !es {
+				break
+			}
+			valor, es := c.fijaDe(g.Valor)
+			if !es {
+				break
+			}
+			nombre := clave(n.Nombre)
+			if _, otraVez := c.fijas[nombre]; otraVez {
+				cambian[nombre] = true
+			}
+			c.fijas[nombre] = valor
+		}
+		resto = resto[1:]
+	}
+	recogerNombres(resto, cambian, compartidas)
+	for _, nombres := range []map[string]bool{cambian, compartidas} {
+		for nombre := range nombres {
+			delete(c.fijas, nombre)
+		}
+	}
+}
+
+func (c *compiladorWeb) fijaDe(x Expresion) (fija, bool) {
+	switch x := x.(type) {
+	case *ExValor:
+		return fija{x.V, sinAncho}, true
+	case *ExBinaria:
+		// "menos 5" llega como 0 menos 5.
+		cero, es := x.Izq.(*ExValor)
+		n, es2 := x.Der.(*ExValor)
+		if es && es2 && x.Op == "menos" && cero.V == Valor(Entero(0)) {
+			if v, es := n.V.(Num); es && v.rapido() {
+				return fija{restaNum(Entero(0), v), sinAncho}, true
+			}
+		}
+	case *ExLlama:
+		if clave(x.Nombre) == "reserva" && len(x.Args) > 0 && c.soloCuentas(x.Args[0]) {
+			ancho, err := anchoDeReserva(x.Args, x.Ln)
+			return fija{nil, ancho}, err == nil
+		}
+	}
+	return fija{}, false
+}
+
+// soloCuentas dice que x no llama a ninguna funcion del programa.
+func (c *compiladorWeb) soloCuentas(x Expresion) bool {
+	switch x := x.(type) {
+	case *ExValor:
+		return true
+	case *ExNombre:
+		_, es := c.fijas[clave(x.Nombre)]
+		return es
+	case *ExBinaria:
+		return c.soloCuentas(x.Izq) && c.soloCuentas(x.Der)
+	}
+	return false
+}
+
+// fijaEn da lo que se sabe de x si es el nombre de una fija y no lo tapa una
+// variable de la funcion.
+func (c *compiladorWeb) fijaEn(x Expresion) (fija, bool) {
+	n, es := x.(*ExNombre)
+	if !es {
+		return fija{ancho: sinAncho}, false
+	}
+	nombre := clave(n.Nombre)
+	if _, global, hay := c.variable(nombre); !hay || global < 0 {
+		return fija{ancho: sinAncho}, false
+	}
+	f, es := c.fijas[nombre]
+	if !es {
+		f.ancho = sinAncho
+	}
+	return f, es
 }
 
 func (c *compiladorWeb) modulo(cuerpos []codigoWasm) []byte {

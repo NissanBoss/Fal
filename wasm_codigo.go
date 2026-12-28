@@ -459,12 +459,12 @@ func (c *compiladorWeb) recorre(x *InsRecorre) *ErrorFal {
 	w.lee(coleccion + 1)
 	w.pon(c.paso(pasoB) + 1)
 	w.lee(vuelta)
-	c.direccion()
+	c.direccion(sinAncho)
 	w.lee(vuelta)
 	w.i64(1)
 	w.op(wSuma)
 	w.pon(vuelta)
-	c.leeElemento()
+	c.leeElemento(sinAncho)
 	c.guardarVariable(clave(x.Nombre))
 	return c.cuerpoDeBucle(x.Cuerpo, sigue, sale)
 }
@@ -517,9 +517,10 @@ func (c *compiladorWeb) guardar(x *InsGuarda) *ErrorFal {
 		w.op(wIgual32)
 		c.siRevienta(ln, "Los textos escritos en el programa no se pueden cambiar.",
 			"Para cambiar bytes, pide una region con reserva.")
-		c.lugar(ln)
+		f, _ := c.fijaEn(obj.Coleccion)
+		c.lugar(ln, f.ancho)
 		c.exigePaso(pasoA, etiquetaNumero, ln, "En una region solo se guardan numeros.", "")
-		c.ponElemento(ln)
+		c.ponElemento(ln, f.ancho)
 		return nil
 	}
 	return c.noHayTodavia("objetos con campos", ln)
@@ -528,14 +529,17 @@ func (c *compiladorWeb) guardar(x *InsGuarda) *ErrorFal {
 // Las regiones
 
 // lugar comprueba la coleccion que hay en el paso B y la posicion del C, y
-// deja la direccion del elemento en el paso Cual.
-func (c *compiladorWeb) lugar(ln int) {
+// deja la direccion del elemento en el paso Cual. Si ya se sabe el ancho es
+// que es una region, y eso no hace falta mirarlo.
+func (c *compiladorWeb) lugar(ln int, ancho int32) {
 	w := c.w
 	pos, n := c.paso(pasoC)+1, c.paso(pasoCual)+1
-	w.lee(c.paso(pasoB))
-	w.i32(etiquetaTexto)
-	w.op(wMenorU32)
-	c.siRevienta(ln, "Solo se pueden sacar elementos de un texto o de una region.", "")
+	if ancho == sinAncho {
+		w.lee(c.paso(pasoB))
+		w.i32(etiquetaTexto)
+		w.op(wMenorU32)
+		c.siRevienta(ln, "Solo se pueden sacar elementos de un texto o de una region.", "")
+	}
 	c.exigePaso(pasoC, etiquetaNumero, ln, "La posicion de un elemento tiene que ser un numero.", "")
 
 	fuera := func() {
@@ -565,15 +569,15 @@ func (c *compiladorWeb) lugar(ln int) {
 		"Se cuenta desde el 1, y con menos 1 llegas al ultimo. Mira el largo antes.")
 	c.cierra()
 	w.lee(n)
-	c.direccion()
+	c.direccion(ancho)
 }
 
 // direccion pasa de la posicion que hay en la pila, contada desde 0, a la
 // direccion de ese elemento en la region del paso B.
-func (c *compiladorWeb) direccion() {
+func (c *compiladorWeb) direccion(ancho int32) {
 	w := c.w
 	w.op(wA32)
-	c.ancho()
+	c.ancho(ancho)
 	w.op(wIzq32)
 	w.lee(c.paso(pasoB) + 1)
 	w.op(wA32)
@@ -584,7 +588,11 @@ func (c *compiladorWeb) direccion() {
 	w.pon(c.paso(pasoCual))
 }
 
-func (c *compiladorWeb) ancho() {
+func (c *compiladorWeb) ancho(sabido int32) {
+	if sabido != sinAncho {
+		c.w.i32(sabido)
+		return
+	}
 	c.w.lee(c.paso(pasoB) + 1)
 	c.w.op(wA32)
 	c.w.i32(3)
@@ -593,9 +601,14 @@ func (c *compiladorWeb) ancho() {
 
 // porAncho escribe una de estas cuatro operaciones segun lo que mida cada
 // elemento.
-func (c *compiladorWeb) porAncho(tipo byte, ops [4]byte, antes func()) {
+func (c *compiladorWeb) porAncho(ancho int32, tipo byte, ops [4]byte, antes func()) {
+	if ancho != sinAncho {
+		antes()
+		c.w.op(ops[ancho], byte(ancho), 0)
+		return
+	}
 	for n := int32(3); n > 0; n-- {
-		c.ancho()
+		c.ancho(sinAncho)
 		c.w.i32(n)
 		c.w.op(wIgual32)
 		c.abre(wSi, tipo)
@@ -610,21 +623,21 @@ func (c *compiladorWeb) porAncho(tipo byte, ops [4]byte, antes func()) {
 	}
 }
 
-func (c *compiladorWeb) leeElemento() {
+func (c *compiladorWeb) leeElemento(ancho int32) {
 	c.w.i32(etiquetaNumero)
-	c.porAncho(i64Wasm, [4]byte{0x31, 0x33, 0x35, 0x29}, func() { c.w.lee(c.paso(pasoCual)) })
+	c.porAncho(ancho, i64Wasm, [4]byte{0x31, 0x33, 0x35, 0x29}, func() { c.w.lee(c.paso(pasoCual)) })
 }
 
-func (c *compiladorWeb) ponElemento(ln int) {
+func (c *compiladorWeb) ponElemento(ln int, ancho int32) {
 	w := c.w
 	valor := c.paso(pasoA) + 1
-	c.ancho()
+	c.ancho(ancho)
 	w.i32(3)
 	w.op(wDist32)
 	c.abre(wSi, wVacio)
 	w.lee(valor)
 	w.i64(8)
-	c.ancho()
+	c.ancho(ancho)
 	w.op(wA64U, wIzq, wDerU)
 	w.i64(0)
 	w.op(wDist64)
@@ -632,7 +645,7 @@ func (c *compiladorWeb) ponElemento(ln int) {
 		"Un elemento de 1 byte guarda de 0 a 255; de 2, hasta 65535; de 4, hasta 4294967295. "+
 			"Los de 8 guardan cualquier numero.")
 	c.cierra()
-	c.porAncho(wVacio, [4]byte{0x3C, 0x3D, 0x3E, 0x37}, func() {
+	c.porAncho(ancho, wVacio, [4]byte{0x3C, 0x3D, 0x3E, 0x37}, func() {
 		w.lee(c.paso(pasoCual))
 		w.lee(valor)
 	})
@@ -648,6 +661,9 @@ func (c *compiladorWeb) expr(x Expresion) *ErrorFal {
 		return c.constante(x.V, ln)
 
 	case *ExNombre:
+		if f, es := c.fijaEn(x); es && f.ancho == sinAncho {
+			return c.constante(f.valor, ln)
+		}
 		nombre := clave(x.Nombre)
 		if local, global, hay := c.variable(nombre); hay {
 			c.cargarVariable(local, global)
@@ -683,8 +699,9 @@ func (c *compiladorWeb) expr(x Expresion) *ErrorFal {
 		if err := c.dosValores(x.Coleccion, x.Posicion, pasoB, pasoC); err != nil {
 			return err
 		}
-		c.lugar(ln)
-		c.leeElemento()
+		f, _ := c.fijaEn(x.Coleccion)
+		c.lugar(ln, f.ancho)
+		c.leeElemento(f.ancho)
 		return nil
 
 	case *ExLlama:
@@ -985,19 +1002,25 @@ func (c *compiladorWeb) integrada(nombre string, args []Expresion, ln int) *Erro
 	return nil
 }
 
+// anchoDeReserva da el ancho como potencia de 2: 0 para 1 byte y 3 para 8.
+func anchoDeReserva(args []Expresion, ln int) (int32, *ErrorFal) {
+	if len(args) < 2 {
+		return 3, nil
+	}
+	if escrito, es := args[1].(*ExValor); es {
+		n, _ := escrito.V.(Num)
+		if ancho := slices.Index([]int64{1, 2, 4, 8}, n.i); ancho >= 0 {
+			return int32(ancho), nil
+		}
+	}
+	return 0, nuevoError("El ancho de una region es 1, 2, 4 u 8, escrito tal cual.", ln, "", ClaseValor)
+}
+
 func (c *compiladorWeb) reserva(args []Expresion, ln int) *ErrorFal {
 	w := c.w
-	ancho := int32(3)
-	if len(args) == 2 {
-		escrito, _ := args[1].(*ExValor)
-		if escrito == nil {
-			escrito = &ExValor{}
-		}
-		n, _ := escrito.V.(Num)
-		ancho = int32(slices.Index([]int64{1, 2, 4, 8}, n.i))
-		if ancho < 0 {
-			return nuevoError("El ancho de una region es 1, 2, 4 u 8, escrito tal cual.", ln, "", ClaseValor)
-		}
+	ancho, err := anchoDeReserva(args, ln)
+	if err != nil {
+		return err
 	}
 	if err := c.exprDe(args[0], etiquetaNumero, ln, `"reserva" necesita saber cuantos elementos.`, ""); err != nil {
 		return err
