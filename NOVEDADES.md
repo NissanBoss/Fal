@@ -6,6 +6,21 @@ El automatismo de publicar coge de este archivo la sección de la versión que
 se está etiquetando y la pone como texto de la release, así que lo que
 escribas aquí es lo que lee quien vaya a descargarla.
 
+## v9.1
+
+**Fal para la web, y rápido.** `fal --web juego.fal` compila un programa a
+WebAssembly, y desde JavaScript se llaman sus funciones como si fueran de allí.
+El intérprete del playground da para aprender, pero no para algo que tenga que
+hacer millones de cuentas por segundo: esto va cientos de veces más deprisa.
+No es todo el lenguaje: números enteros, textos fijos, regiones de memoria y
+funciones, sin listas ni decimales. Lo que cabe y lo que no está en `WEB.md`.
+
+Con esto está escrito [un ajedrez](https://github.com/NissanBoss/fal-ajedrez)
+que piensa entero en Fal.
+
+**Imágenes más pequeñas con `--nucleo`.** De lo que traes con `usa` solo
+entran las funciones que llamas.
+
 ## v9
 
 **Ver tu programa por dentro.** En el playground hay un botón nuevo, «Paso a
