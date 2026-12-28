@@ -79,6 +79,12 @@ func arrancar(args []string) int {
 				return 1
 			}
 			return compilarYArrancar(args[1], args[0] == "--arranca")
+		case "--web":
+			if len(args) < 2 {
+				fmt.Fprintln(os.Stderr, "Falta el programa:   fal --web juego.fal")
+				return 1
+			}
+			return compilarParaLaWeb(args[1])
 		}
 		return ejecutarArchivo(args[0], args[1:])
 	}
@@ -108,6 +114,7 @@ func ayuda() {
   fal --version           dice que version es esta
   fal --probar [carpeta]  ejecuta el banco de pruebas
   fal --editor [carpeta]  genera el coloreado para VS Code
+  fal --web juego.fal     lo compila a WebAssembly para una pagina
   fal --nucleo sistema.fal   lo compila a una imagen que arranca sin sistema
   fal --arranca sistema.fal  lo compila y lo arranca en QEMU
 

@@ -204,6 +204,8 @@ fal ejemplos/snake.fal
 - **[LEEME.md](LEEME.md)**: instalar, desinstalar y poner el color en el editor
 - **[MANUAL.md](MANUAL.md)**: el lenguaje entero, con una tabla de traducción
   desde Python y JavaScript al final
+- **[WEB.md](WEB.md)**: compilar un programa a WebAssembly, para juegos y cuentas
+  que necesitan velocidad en una página
 - **[NUCLEO.md](NUCLEO.md)**: compilar un programa que arranca sin sistema
   operativo debajo
 

@@ -59,31 +59,19 @@ type panicoPendiente struct {
 	mensaje, donde, pista string
 }
 
-type compiladorNucleo struct {
-	e         *ensamblador
-	prueba    bool
-	funciones map[string]*funcionNucleo
-	orden     []*funcionNucleo
-	globales  map[string]int
-	textos    map[string]string
-	pilaRota  etiqueta
-	rtLugar   etiqueta
-	rtLee     etiqueta
-	rtPon     etiqueta
-	rtLargo   etiqueta
-	// Las funciones que atienden alguna interrupcion. Cada una necesita su
-	// propia entrada, que guarda los registros y vuelve con iretq.
-	atenciones map[string]bool
-	// Lo mismo para los fallos de los programas: cada una, con sus tres datos.
-	fallos map[string]bool
-
-	programa bool
-	leer     func(ruta string) (string, error)
-	// Los programas que el sistema lleva dentro, ya compilados.
-	incluidos map[string]int
-	imagenes  [][]byte
-	usados    map[*InsUsa]bool
-	yaUsados  map[string]bool
+// recogida es lo que hay que saber de un programa antes de traducirlo: sus
+// funciones, sus globales y donde vive cada nombre. La comparten los dos
+// compiladores, el del nucleo y el de la web.
+type recogida struct {
+	funciones  map[string]*funcionNucleo
+	orden      []*funcionNucleo
+	globales   map[string]int
+	integradas map[string][2]int
+	sitio      string // con lo que empiezan los avisos: "En el nucleo"
+	nueva      func() etiqueta
+	leer       func(ruta string) (string, error)
+	usados     map[*InsUsa]bool
+	yaUsados   map[string]bool
 
 	// Lo de la funcion que se esta compilando.
 	lineas     []string
@@ -91,6 +79,41 @@ type compiladorNucleo struct {
 	enPreludio bool
 	arriba     bool // el cuerpo del programa, fuera de toda funcion
 	locales    map[string]int32
+}
+
+func nuevaRecogida(sitio string, integradas map[string][2]int, nueva func() etiqueta,
+	leer func(string) (string, error)) recogida {
+	return recogida{
+		sitio: sitio, integradas: integradas, nueva: nueva, leer: leer,
+		funciones: map[string]*funcionNucleo{},
+		globales:  map[string]int{},
+		usados:    map[*InsUsa]bool{},
+		yaUsados:  map[string]bool{},
+	}
+}
+
+type compiladorNucleo struct {
+	recogida
+	e        *ensamblador
+	prueba   bool
+	textos   map[string]string
+	pilaRota etiqueta
+	rtLugar  etiqueta
+	rtLee    etiqueta
+	rtPon    etiqueta
+	rtLargo  etiqueta
+	// Las funciones que atienden alguna interrupcion. Cada una necesita su
+	// propia entrada, que guarda los registros y vuelve con iretq.
+	atenciones map[string]bool
+	// Lo mismo para los fallos de los programas: cada una, con sus tres datos.
+	fallos map[string]bool
+
+	programa bool
+	// Los programas que el sistema lleva dentro, ya compilados.
+	incluidos map[string]int
+	imagenes  [][]byte
+
+	// Lo de la funcion que se esta compilando.
 	huecos     int
 	bucles     []bucleNucleo
 	salida     etiqueta
@@ -134,14 +157,11 @@ func compilarImagen(fuente string, op opcionesNucleo) ([]byte, *ErrorFal) {
 
 	e := nuevoEnsamblador(base)
 	c := &compiladorNucleo{
-		e: e, prueba: op.prueba, programa: op.programa, leer: op.leer,
-		funciones: map[string]*funcionNucleo{},
-		globales:  map[string]int{},
+		recogida: nuevaRecogida("En el nucleo", integradasNucleo, e.nueva, op.leer),
+		e:        e, prueba: op.prueba, programa: op.programa,
 		textos:    map[string]string{},
 		incluidos: map[string]int{},
 		fallos:    map[string]bool{},
-		usados:    map[*InsUsa]bool{},
-		yaUsados:  map[string]bool{},
 	}
 	c.pilaRota, c.rtLugar, c.rtLee, c.rtPon, c.rtLargo = e.nueva(), e.nueva(), e.nueva(), e.nueva(), e.nueva()
 	c.atenciones = map[string]bool{}
@@ -318,7 +338,7 @@ var soloEnElNucleo = map[string]bool{
 // recogerUsados mete en el programa las funciones de los archivos que trae
 // con "usa". Solo funciones: el sistema y un programa comparten el cifrado, y
 // una global de ese archivo viviria en dos sitios distintos sin que se notara.
-func (c *compiladorNucleo) recogerUsados(programa []Instruccion) *ErrorFal {
+func (c *recogida) recogerUsados(programa []Instruccion) *ErrorFal {
 	for _, ins := range programa {
 		u, es := ins.(*InsUsa)
 		if !es {
@@ -330,7 +350,7 @@ func (c *compiladorNucleo) recogerUsados(programa []Instruccion) *ErrorFal {
 			ruta, es = literal.V.(string)
 		}
 		if !es || u.Apodo != "" {
-			return nuevoError(`En el nucleo, "usa" lleva solo la ruta, escrita entre comillas.`, u.Ln,
+			return nuevoError(c.sitio+`, "usa" lleva solo la ruta, escrita entre comillas.`, u.Ln,
 				"Se junta al compilar, asi que no puede salir de una cuenta ni llevar apodo.", ClaseValor)
 		}
 		c.usados[u] = true
@@ -353,7 +373,7 @@ func (c *compiladorNucleo) recogerUsados(programa []Instruccion) *ErrorFal {
 		}
 		for _, otra := range piezas {
 			if _, es := otra.(*InsFuncion); !es {
-				return enArchivo(nuevoError("Un archivo que se usa desde el nucleo solo puede tener funciones.",
+				return enArchivo(nuevoError(c.sitio+`, un archivo que se trae con "usa" solo puede tener funciones.`,
 					otra.linea(), "Las constantes y las variables van en el archivo que lo usa.", ClaseSintaxis), ruta, u.Ln)
 			}
 		}
@@ -370,7 +390,7 @@ func enArchivo(err *ErrorFal, ruta string, ln int) *ErrorFal {
 	return err
 }
 
-func (c *compiladorNucleo) recogerFunciones(programa []Instruccion, preludio bool, lineas []string, ruta string, usaEn int) *ErrorFal {
+func (c *recogida) recogerFunciones(programa []Instruccion, preludio bool, lineas []string, ruta string, usaEn int) *ErrorFal {
 	for _, ins := range programa {
 		f, es := ins.(*InsFuncion)
 		if !es {
@@ -380,8 +400,8 @@ func (c *compiladorNucleo) recogerFunciones(programa []Instruccion, preludio boo
 		if err := c.nombrePermitido(nombre, f.Ln, preludio); err != nil {
 			return err
 		}
-		if _, hay := integradasNucleo[nombre]; hay {
-			return nuevoError(`Ya hay una funcion "`+nombre+`" en el nucleo.`, f.Ln,
+		if _, hay := c.integradas[nombre]; hay {
+			return nuevoError(`Ya hay una funcion "`+nombre+`" de serie.`, f.Ln,
 				"Ponle otro nombre a la tuya.", ClaseNombre)
 		}
 		if _, hay := c.funciones[nombre]; hay {
@@ -392,7 +412,7 @@ func (c *compiladorNucleo) recogerFunciones(programa []Instruccion, preludio boo
 			params = append(params, clave(p))
 		}
 		nueva := &funcionNucleo{nombre: nombre, params: params, cuerpo: f.Cuerpo, linea: f.Ln,
-			entrada: c.e.nueva(), preludio: preludio, lineas: lineas, ruta: ruta, usaEn: usaEn}
+			entrada: c.nueva(), preludio: preludio, lineas: lineas, ruta: ruta, usaEn: usaEn}
 		c.funciones[nombre] = nueva
 		if ruta == "" {
 			c.orden = append(c.orden, nueva)
@@ -401,7 +421,7 @@ func (c *compiladorNucleo) recogerFunciones(programa []Instruccion, preludio boo
 	return nil
 }
 
-func (c *compiladorNucleo) nombrePermitido(nombre string, linea int, preludio bool) *ErrorFal {
+func (c *recogida) nombrePermitido(nombre string, linea int, preludio bool) *ErrorFal {
 	if !preludio && strings.HasPrefix(nombre, "nucleo_") {
 		return nuevoError(`Los nombres que empiezan por "nucleo_" son del compilador.`, linea,
 			"Ponle otro nombre.", ClaseNombre)
@@ -413,7 +433,7 @@ func (c *compiladorNucleo) nombrePermitido(nombre string, linea int, preludio bo
 // funciones, y lo que las funciones comparten. Se hace antes de compilar
 // nada para que una funcion pueda leer una global que se guarda mas abajo
 // en el archivo, igual que en el interprete.
-func (c *compiladorNucleo) recogerGlobales(programa []Instruccion, preludio bool) *ErrorFal {
+func (c *recogida) recogerGlobales(programa []Instruccion, preludio bool) *ErrorFal {
 	arriba := map[string]bool{}
 	compartidos := map[string]bool{}
 	recogerNombres(sinFunciones(programa), arriba, compartidos)
@@ -431,7 +451,7 @@ func (c *compiladorNucleo) recogerGlobales(programa []Instruccion, preludio bool
 		}
 		if _, hay := c.funciones[nombre]; hay {
 			return nuevoError(`"`+nombre+`" es a la vez una funcion y una variable.`, 0,
-				"En el nucleo un nombre es una cosa o la otra. Cambia uno de los dos.", ClaseNombre)
+				c.sitio+" un nombre es una cosa o la otra. Cambia uno de los dos.", ClaseNombre)
 		}
 		if _, hay := c.globales[nombre]; !hay {
 			c.globales[nombre] = len(c.globales)

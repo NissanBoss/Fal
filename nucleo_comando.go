@@ -23,10 +23,7 @@ func compilarYArrancar(ruta string, arrancar bool) int {
 	fuente := quitarBOM(string(datos))
 	carpeta := filepath.Dir(ruta)
 	avisarChoques(os.Stderr, filepath.Base(ruta), fuente)
-	imagen, err := compilarImagen(fuente, opcionesNucleo{leer: func(incluida string) (string, error) {
-		datos, e := os.ReadFile(filepath.Join(carpeta, filepath.FromSlash(incluida)))
-		return string(datos), e
-	}})
+	imagen, err := compilarImagen(fuente, opcionesNucleo{leer: leerDesde(carpeta)})
 	if err != nil {
 		mostrarError(err, fuente)
 		return 1
@@ -69,6 +66,13 @@ func compilarYArrancar(ruta string, arrancar bool) int {
 		}
 	}
 	return 0
+}
+
+func leerDesde(carpeta string) func(string) (string, error) {
+	return func(ruta string) (string, error) {
+		datos, e := os.ReadFile(filepath.Join(carpeta, filepath.FromSlash(ruta)))
+		return string(datos), e
+	}
 }
 
 func existeArchivo(ruta string) bool {

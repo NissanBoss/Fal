@@ -302,7 +302,7 @@ func (c *compiladorNucleo) recorre(x *InsRecorre) *ErrorFal {
 
 // variable dice donde vive un nombre: en el marco (desp) o entre las
 // globales (global >= 0).
-func (c *compiladorNucleo) variable(nombre string) (desp int32, global int, hay bool) {
+func (c *recogida) variable(nombre string) (desp int32, global int, hay bool) {
 	if !c.arriba {
 		if d, hay := c.locales[nombre]; hay {
 			return d, -1, true
@@ -812,7 +812,7 @@ func (c *compiladorNucleo) llamada(nombre string, args []Expresion, ln int) *Err
 
 // haceFalta pone en la cola de compilar una funcion traida con "usa". Las del
 // propio archivo se compilan siempre, para que un error no se esconda.
-func (c *compiladorNucleo) haceFalta(f *funcionNucleo) {
+func (c *recogida) haceFalta(f *funcionNucleo) {
 	if f.ruta != "" && !f.usada {
 		f.usada = true
 		c.orden = append(c.orden, f)
@@ -1486,7 +1486,7 @@ func (c *compiladorNucleo) region(args []Expresion, ln int) *ErrorFal {
 }
 
 // donde arma la parte del aviso que cuenta en que linea fue.
-func (c *compiladorNucleo) donde(linea int) string {
+func (c *recogida) donde(linea int) string {
 	donde := "linea " + itoa(linea)
 	if c.enPreludio {
 		donde += " del preludio"
