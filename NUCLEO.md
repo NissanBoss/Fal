@@ -386,6 +386,10 @@ Si usas algo de esto, `fal --nucleo` lo dice al compilar, con la línea.
 - El código máquina se genera de la forma más sencilla que hay, con una pila
   para los cálculos a medias. Es mucho más lento que el de gcc, y a cambio
   cada trozo se puede leer y comprobar por separado.
+- Los avisos de error van una vez, y no en cada línea que puede fallar. Cada
+  `elemento` llama a una rutina común que mira que no te sales, y si falla dice
+  cuál es y en qué línea. Cuando cada sitio llevaba escritos los suyos, un
+  programa grande ocupaba más del doble.
 - La misma fuente da siempre la misma imagen, byte a byte.
 
 Las pruebas (`go test -run Nucleo`) arrancan cada programa de verdad en QEMU

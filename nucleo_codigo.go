@@ -176,7 +176,7 @@ func (c *compiladorNucleo) condicion(x Expresion, ln int) *ErrorFal {
 	if err := c.expr(x); err != nil {
 		return err
 	}
-	c.exige(rax, etiquetaBooleano, ln, "Una condicion tiene que dar verdadero o falso.", "")
+	c.exigeCondicion(x, ln, "Una condicion tiene que dar verdadero o falso.")
 	c.e.cmpImm(rdx, 0)
 	return nil
 }
@@ -370,29 +370,105 @@ func (c *compiladorNucleo) guardar(x *InsGuarda) *ErrorFal {
 		e.jcc(siIgual, c.panico(ln, "Los textos del nucleo no se pueden cambiar.",
 			"Estan escritos dentro del programa. Para cambiar bytes, usa una region."))
 		e.call(c.rtLugar)
-		c.erroresDeLugar(ln)
+		c.siFalla(ln)
 		e.pop(rax)
 		e.pop(rdx)
-		c.exige(rax, etiquetaNumero, ln, "En una region solo se guardan numeros.", "")
+		if !daNumero(x.Valor) {
+			c.exige(rax, etiquetaNumero, ln, "En una region solo se guardan numeros.", "")
+		}
 		e.call(c.rtPon)
-		e.cmpImm(rax, 0)
-		e.jcc(siDistinto, c.panico(ln, "Ese numero no cabe en un elemento de esta region.",
-			"Un elemento de 1 byte guarda de 0 a 255; de 2, hasta 65535; de 4, hasta 4294967295. "+
-				"Los de 8 guardan cualquier numero."))
+		c.siFalla(ln)
 		return nil
 	}
 	return noHayTodavia("objetos con campos", ln)
 }
 
-func (c *compiladorNucleo) erroresDeLugar(ln int) {
-	e := c.e
-	e.cmpImm(rax, 1)
-	e.jcc(siIgual, c.panico(ln, "Solo se pueden sacar elementos de un texto o de una region.", ""))
-	e.cmpImm(rax, 2)
-	e.jcc(siIgual, c.panico(ln, "La posicion de un elemento tiene que ser un numero.", ""))
-	e.cmpImm(rax, 3)
-	e.jcc(siIgual, c.panico(ln, "No hay ningun elemento en esa posicion.",
-		"Se cuenta desde el 1, y con menos 1 llegas al ultimo. Mira el largo antes."))
+// Lo que puede ir mal en las rutinas comunes. Cada una devuelve en rax la
+// posicion de su aviso en esta lista, contando desde uno y en negativo.
+var avisosDeRutina = [][2]string{
+	{"Solo se pueden sacar elementos de un texto o de una region.", ""},
+	{"La posicion de un elemento tiene que ser un numero.", ""},
+	{"No hay ningun elemento en esa posicion.",
+		"Se cuenta desde el 1, y con menos 1 llegas al ultimo. Mira el largo antes."},
+	{"Ese numero no cabe en un elemento de esta region.",
+		"Un elemento de 1 byte guarda de 0 a 255; de 2, hasta 65535; de 4, hasta 4294967295. " +
+			"Los de 8 guardan cualquier numero."},
+	{`Los datos de "region" tienen que ser numeros.`, ""},
+	{"Cada elemento de una region ocupa 1, 2, 4 u 8 bytes.", ""},
+	{"Una region tiene que tener al menos un elemento.", ""},
+	// Lo que no mapean las tablas de paginas del arranque no existe todavia:
+	// tocarlo seria un fallo de pagina sin nadie que lo atienda.
+	{"Esa region se sale del primer giga de memoria, que es lo unico que el nucleo ve por ahora.", ""},
+	{`"copia_region" cuenta con numeros.`, ""},
+	{`"copia_region" copia de una region a otra.`, ""},
+	{"Para copiar, las dos regiones tienen que tener el mismo ancho.", ""},
+	{"Esa copia se sale de una de las dos regiones.", ""},
+}
+
+const (
+	sinElementos = -1 - iota
+	posicionRara
+	fueraDeSitio
+	noCabeAhi
+	regionSinNumeros
+	anchoRaro
+	regionVacia
+	regionFuera
+	copiaSinNumeros
+	copiaSinRegiones
+	copiaDeOtroAncho
+	copiaFuera
+)
+
+// daNumero y daCondicion dicen que se sabe del resultado sin ejecutar nada.
+// Volver a mirar la etiqueta de lo que acaba de salir de una suma no avisaba
+// de nada y era una de cada tres comprobaciones.
+func daNumero(x Expresion) bool {
+	switch x := x.(type) {
+	case *ExValor:
+		_, es := x.V.(Num)
+		return es
+	case *ExBinaria:
+		return x.Op != "y" && x.Op != "o"
+	case *ExElemento:
+		return true
+	case *ExLlama:
+		return siempreNumero[clave(x.Nombre)]
+	case *ExDe:
+		return siempreNumero[clave(x.Nombre)]
+	}
+	return false
+}
+
+func daCondicion(x Expresion) bool {
+	switch x := x.(type) {
+	case *ExCompara, *ExNego:
+		return true
+	case *ExValor:
+		_, es := x.V.(bool)
+		return es
+	case *ExBinaria:
+		return x.Op == "y" || x.Op == "o"
+	}
+	return false
+}
+
+var siempreNumero = map[string]bool{
+	"cociente": true, "largo": true, "o_exclusivo": true, "suma_doble": true, "gira_doble": true,
+	"suma_cuadruple": true, "producto_cuadruple": true, "o_exclusivo_cuadruple": true,
+	"gira_cuadruple": true, "mitad_baja": true, "mitad_alta": true,
+}
+
+func (c *compiladorNucleo) exigeNumero(x Expresion, r, ln int, mensaje, pista string) {
+	if !daNumero(x) {
+		c.exige(r, etiquetaNumero, ln, mensaje, pista)
+	}
+}
+
+func (c *compiladorNucleo) exigeCondicion(x Expresion, ln int, mensaje string) {
+	if !daCondicion(x) {
+		c.exige(rax, etiquetaBooleano, ln, mensaje, "")
+	}
 }
 
 // Expresiones
@@ -426,7 +502,7 @@ func (c *compiladorNucleo) expr(x Expresion) *ErrorFal {
 			if err := c.expr(x.Izq); err != nil {
 				return err
 			}
-			c.exige(rax, etiquetaBooleano, ln, `"`+x.Op+`" une condiciones, y esto no es verdadero ni falso.`, "")
+			c.exigeCondicion(x.Izq, ln, `"`+x.Op+`" une condiciones, y esto no es verdadero ni falso.`)
 			fin := e.nueva()
 			e.cmpImm(rdx, 0)
 			if x.Op == "y" {
@@ -437,7 +513,7 @@ func (c *compiladorNucleo) expr(x Expresion) *ErrorFal {
 			if err := c.expr(x.Der); err != nil {
 				return err
 			}
-			c.exige(rax, etiquetaBooleano, ln, `"`+x.Op+`" une condiciones, y esto no es verdadero ni falso.`, "")
+			c.exigeCondicion(x.Der, ln, `"`+x.Op+`" une condiciones, y esto no es verdadero ni falso.`)
 			e.aqui(fin)
 			return nil
 		}
@@ -450,7 +526,7 @@ func (c *compiladorNucleo) expr(x Expresion) *ErrorFal {
 		if err := c.expr(x.Valor); err != nil {
 			return err
 		}
-		c.exige(rax, etiquetaBooleano, ln, `"no" necesita verdadero o falso.`, "")
+		c.exigeCondicion(x.Valor, ln, `"no" necesita verdadero o falso.`)
 		e.xorImm(rdx, 1)
 		return nil
 
@@ -466,7 +542,7 @@ func (c *compiladorNucleo) expr(x Expresion) *ErrorFal {
 		e.pop(rcx)
 		e.pop(rbx)
 		e.call(c.rtLugar)
-		c.erroresDeLugar(ln)
+		c.siFalla(ln)
 		e.call(c.rtLee)
 		return nil
 
@@ -557,8 +633,8 @@ func (c *compiladorNucleo) aritmetica(op string, izq, der Expresion, ln int) *Er
 	if op == "mas" {
 		pista = "En el nucleo no se pueden unir textos: no hay memoria donde dejar el resultado."
 	}
-	c.exige(rax, etiquetaNumero, ln, `"`+op+`" necesita dos numeros, y el primero no lo es.`, pista)
-	c.exige(rcx, etiquetaNumero, ln, `"`+op+`" necesita dos numeros, y el segundo no lo es.`, pista)
+	c.exigeNumero(izq, rax, ln, `"`+op+`" necesita dos numeros, y el primero no lo es.`, pista)
+	c.exigeNumero(der, rcx, ln, `"`+op+`" necesita dos numeros, y el segundo no lo es.`, pista)
 
 	desborda := c.panico(ln, "El resultado no cabe en un numero del nucleo.",
 		"Los numeros del nucleo van de menos 9223372036854775808 a 9223372036854775807.")
@@ -623,8 +699,8 @@ func (c *compiladorNucleo) bitsDoble(nombre string, args []Expresion, ln int) *E
 		return err
 	}
 	mensaje := `"` + nombre + `" trabaja con numeros de 32 bits: de 0 a 4294967295.`
-	c.exige(rax, etiquetaNumero, ln, mensaje, "")
-	c.exige(rcx, etiquetaNumero, ln, mensaje, "")
+	c.exigeNumero(args[0], rax, ln, mensaje, "")
+	c.exigeNumero(args[1], rcx, ln, mensaje, "")
 	fuera := c.panico(ln, mensaje, "")
 	e.movImm(rcx, 4294967295)
 	for _, r := range []int{rdx, rbx} {
@@ -657,8 +733,8 @@ func (c *compiladorNucleo) bitsCuadruple(nombre string, args []Expresion, ln int
 		return err
 	}
 	mensaje := `"` + nombre + `" trabaja con numeros enteros.`
-	c.exige(rax, etiquetaNumero, ln, mensaje, "")
-	c.exige(rcx, etiquetaNumero, ln, mensaje, "")
+	c.exigeNumero(args[0], rax, ln, mensaje, "")
+	c.exigeNumero(args[1], rcx, ln, mensaje, "")
 	switch nombre {
 	case "suma_cuadruple":
 		e.add(rdx, rbx)
@@ -701,12 +777,12 @@ func (c *compiladorNucleo) compara(op string, izq, der Expresion, ln int) *Error
 		return err
 	}
 	if op == "==" {
-		c.iguales()
+		e.call(c.rtIguales)
 		return nil
 	}
 	mensaje := `"es ` + comoSeDice[op] + `" compara numeros, y esto no lo es.`
-	c.exige(rax, etiquetaNumero, ln, mensaje, "")
-	c.exige(rcx, etiquetaNumero, ln, mensaje, "")
+	c.exigeNumero(izq, rax, ln, mensaje, "")
+	c.exigeNumero(der, rcx, ln, mensaje, "")
 	// Se salta por la condicion contraria para dejar el 1 solo si se cumple.
 	contraria := map[string]byte{">": siMenorOIgual, ">=": siMenor, "<": siMayorOIgual, "<=": siMayor}[op]
 	fin := e.nueva()
@@ -717,36 +793,6 @@ func (c *compiladorNucleo) compara(op string, izq, der Expresion, ln int) *Error
 	e.aqui(fin)
 	e.movImm(rax, etiquetaBooleano)
 	return nil
-}
-
-// iguales compara dos valores de cualquier tipo. De tipos distintos nunca
-// son iguales, igual que en el interprete. Dos textos se comparan letra a
-// letra en el preludio; dos regiones son iguales si cubren la misma memoria.
-func (c *compiladorNucleo) iguales() {
-	e := c.e
-	falso, textos, fin, listo := e.nueva(), e.nueva(), e.nueva(), e.nueva()
-	e.cmp(rax, rcx)
-	e.jcc(siDistinto, falso)
-	e.cmpImm(rax, etiquetaTexto)
-	e.jcc(siIgual, textos)
-	e.cmp(rdx, rbx)
-	e.jcc(siDistinto, falso)
-	e.movImm(rdx, 1)
-	e.jmp(fin)
-	e.aqui(falso)
-	e.movImm(rdx, 0)
-	e.jmp(fin)
-	e.aqui(textos)
-	e.push(rdx)
-	e.push(rax)
-	e.push(rbx)
-	e.push(rcx)
-	e.call(c.funciones["nucleo_textos_iguales"].entrada)
-	e.addImm(rsp, 32)
-	e.jmp(listo)
-	e.aqui(fin)
-	e.movImm(rax, etiquetaBooleano)
-	e.aqui(listo)
 }
 
 func (c *compiladorNucleo) llamada(nombre string, args []Expresion, ln int) *ErrorFal {
@@ -1320,95 +1366,9 @@ func (c *compiladorNucleo) copiaRegion(args []Expresion, ln int) *ErrorFal {
 		e.push(rdx)
 		e.push(rax)
 	}
-	e.mov(rsi, rsp)
-	const (
-		cuantos = 0
-		desde2  = 16
-		origen  = 32
-		desde1  = 48
-		destino = 64
-	)
-	for _, sitio := range []int32{cuantos, desde2, desde1} {
-		e.lee(rax, rsi, sitio)
-		c.exige(rax, etiquetaNumero, ln, `"copia_region" cuenta con numeros.`, "")
-	}
-	for _, sitio := range []int32{origen, destino} {
-		e.lee(rdx, rsi, sitio)
-		e.andImm(rdx, 0xFF)
-		c.exige(rdx, etiquetaRegion, ln, `"copia_region" copia de una region a otra.`, "")
-	}
-	e.lee(rcx, rsi, origen)
-	e.shl(rcx, 48)
-	e.lee(rbx, rsi, destino)
-	e.shl(rbx, 48)
-	e.cmp(rcx, rbx)
-	e.jcc(siDistinto, c.panico(ln, "Para copiar, las dos regiones tienen que tener el mismo ancho.", ""))
-
-	fuera := c.panico(ln, "Esa copia se sale de una de las dos regiones.", "")
-	e.lee(rcx, rsi, cuantos+8)
-	e.cmpImm(rcx, 0)
-	e.jcc(siMenor, fuera)
-	for _, par := range [][2]int32{{desde1, destino}, {desde2, origen}} {
-		e.lee(rbx, rsi, par[0]+8)
-		e.cmpImm(rbx, 1)
-		e.jcc(siMenor, fuera)
-		e.lee(rax, rsi, par[1])
-		e.shr(rax, 16)
-		// Por resta: sumar el inicio y la cuenta, que vienen de fuera, podria
-		// desbordar y dar por buena una copia que no lo es.
-		e.cmp(rcx, rax)
-		e.jcc(siMayor, fuera)
-		e.sub(rax, rcx)
-		e.addImm(rax, 1)
-		e.cmp(rbx, rax)
-		e.jcc(siMayor, fuera)
-	}
-
-	e.lee(rbx, rsi, origen)
-	e.shr(rbx, 8)
-	e.andImm(rbx, 0xFF)
-	e.lee(rax, rsi, desde1+8)
-	e.subImm(rax, 1)
-	e.imul(rax, rbx)
-	e.lee(rdi, rsi, destino+8)
-	e.add(rdi, rax)
-	e.lee(rax, rsi, desde2+8)
-	e.subImm(rax, 1)
-	e.imul(rax, rbx)
-	e.lee(rdx, rsi, origen+8)
-	e.add(rdx, rax)
-	e.imul(rcx, rbx)
+	e.call(c.rtCopia)
 	e.addImm(rsp, 80)
-	e.mov(rsi, rdx)
-	e.mov(rbx, rcx)
-
-	atras, listo := e.nueva(), e.nueva()
-	e.cmp(rdi, rsi)
-	e.jcc(siMayor, atras)
-	e.bytes(0xFC) // cld
-	e.shr(rcx, 3)
-	e.bytes(0xF3, 0x48, 0xA5) // rep movsq
-	e.mov(rcx, rbx)
-	e.andImm(rcx, 7)
-	e.bytes(0xF3, 0xA4) // rep movsb
-	e.jmp(listo)
-	e.aqui(atras)
-	e.add(rdi, rbx)
-	e.add(rsi, rbx)
-	e.subImm(rdi, 1)
-	e.subImm(rsi, 1)
-	e.bytes(0xFD) // std
-	e.andImm(rcx, 7)
-	e.bytes(0xF3, 0xA4) // rep movsb
-	e.mov(rcx, rbx)
-	e.shr(rcx, 3)
-	e.subImm(rdi, 7)
-	e.subImm(rsi, 7)
-	e.bytes(0xF3, 0x48, 0xA5) // rep movsq
-	e.bytes(0xFC)             // cld
-	e.aqui(listo)
-	e.movImm(rax, etiquetaNada)
-	e.movImm(rdx, 0)
+	c.siFalla(ln)
 	return nil
 }
 
@@ -1440,48 +1400,9 @@ func (c *compiladorNucleo) region(args []Expresion, ln int) *ErrorFal {
 		e.movImm(rax, etiquetaNumero)
 		e.push(rax)
 	}
-	e.mov(rsi, rsp)
-	for i := int32(0); i < 3; i++ {
-		e.lee(rax, rsi, 16*i)
-		c.exige(rax, etiquetaNumero, ln, `Los datos de "region" tienen que ser numeros.`, "")
-	}
-	e.lee(rdi, rsi, 8)
-	e.lee(rcx, rsi, 24)
-	e.lee(rbx, rsi, 40)
+	e.call(c.rtRegion)
 	e.addImm(rsp, 48)
-
-	bueno := e.nueva()
-	for _, ancho := range []int32{1, 2, 4, 8} {
-		e.cmpImm(rdi, ancho)
-		e.jcc(siIgual, bueno)
-	}
-	e.jmp(c.panico(ln, "Cada elemento de una region ocupa 1, 2, 4 u 8 bytes.", ""))
-	e.aqui(bueno)
-	e.cmpImm(rcx, 1)
-	e.jcc(siMenor, c.panico(ln, "Una region tiene que tener al menos un elemento.", ""))
-
-	// Lo que no mapean las tablas de paginas del arranque no existe todavia:
-	// tocarlo seria un fallo de pagina sin nadie que lo atienda.
-	fuera := c.panico(ln, "Esa region se sale del primer giga de memoria, que es lo unico que el nucleo ve por ahora.", "")
-	e.cmpImm(rbx, 0)
-	e.jcc(siMenor, fuera)
-	e.cmpImm(rbx, memoriaVisible)
-	e.jcc(siMayor, fuera)
-	e.cmpImm(rcx, memoriaVisible)
-	e.jcc(siMayor, fuera)
-	e.mov(rax, rcx)
-	e.imul(rax, rdi)
-	e.add(rax, rbx)
-	e.cmpImm(rax, memoriaVisible)
-	e.jcc(siMayor, fuera)
-
-	e.mov(rax, rcx)
-	e.shl(rax, 16)
-	e.mov(rdx, rdi)
-	e.shl(rdx, 8)
-	e.add(rax, rdx)
-	e.addImm(rax, etiquetaRegion)
-	e.mov(rdx, rbx)
+	c.siFalla(ln)
 	return nil
 }
 
@@ -1549,8 +1470,7 @@ func (c *compiladorNucleo) emitirRutinas() {
 	}
 
 	// rtLugar: coleccion en rcx/rbx y posicion en rax/rdx. Deja en rsi la
-	// direccion y en rdi el ancho. rax: 0 bien, 1 no es una coleccion, 2 la
-	// posicion no es un numero, 3 se sale.
+	// direccion y en rdi el ancho.
 	malIndice, fuera, texto, region, comun, positivo := e.nueva(), e.nueva(), e.nueva(), e.nueva(), e.nueva(), e.nueva()
 	e.aqui(c.rtLugar)
 	e.cmpImm(rax, etiquetaNumero)
@@ -1561,7 +1481,7 @@ func (c *compiladorNucleo) emitirRutinas() {
 	e.andImm(rax, 0xFF)
 	e.cmpImm(rax, etiquetaRegion)
 	e.jcc(siIgual, region)
-	e.movImm(rax, 1)
+	e.movImm(rax, sinElementos)
 	e.ret()
 	e.aqui(texto)
 	e.lee(rcx, rbx, 0)
@@ -1591,10 +1511,10 @@ func (c *compiladorNucleo) emitirRutinas() {
 	e.movImm(rax, 0)
 	e.ret()
 	e.aqui(malIndice)
-	e.movImm(rax, 2)
+	e.movImm(rax, posicionRara)
 	e.ret()
 	e.aqui(fuera)
-	e.movImm(rax, 3)
+	e.movImm(rax, fueraDeSitio)
 	e.ret()
 
 	// rtLee: lee lo que hay en rsi con el ancho de rdi y lo deja en rax/rdx.
@@ -1618,7 +1538,7 @@ func (c *compiladorNucleo) emitirRutinas() {
 	e.movImm(rax, etiquetaNumero)
 	e.ret()
 
-	// rtPon: guarda rdx en rsi con el ancho de rdi. rax: 0 bien, 4 no cabe.
+	// rtPon: guarda rdx en rsi con el ancho de rdi.
 	// Recortar en silencio un 300 a un byte es de los fallos que mas cuesta
 	// encontrar, asi que no se recorta: se avisa.
 	e.aqui(c.rtPon)
@@ -1663,7 +1583,7 @@ func (c *compiladorNucleo) emitirRutinas() {
 	e.movImm(rax, 0)
 	e.ret()
 	e.aqui(noCabe)
-	e.movImm(rax, 4)
+	e.movImm(rax, noCabeAhi)
 	e.ret()
 
 	// rtLargo: el largo del valor de rax/rdx en rdx, con rax a etiquetaNumero.
@@ -1687,6 +1607,226 @@ func (c *compiladorNucleo) emitirRutinas() {
 	e.aqui(noTiene)
 	e.movImm(rax, 0)
 	e.ret()
+
+	c.emitirIguales()
+	c.emitirRegion()
+	c.emitirCopia()
+
+	// rtAviso llega con el numero del aviso en rax y la linea en rcx.
+	e.aqui(c.rtAviso)
+	for i, aviso := range avisosDeRutina {
+		otro := e.nueva()
+		e.cmpImm(rax, int32(-1-i))
+		e.jcc(siDistinto, otro)
+		pista := aviso[1]
+		if c.programa {
+			pista = ""
+		}
+		e.movSimbolo(rdx, c.texto(aviso[0]), 0)
+		e.movSimbolo(rbx, c.texto(pista), 0)
+		e.jmp(c.rtPanico)
+		e.aqui(otro)
+	}
+
+	// rtPanico: el mensaje en rdx, la linea en rcx y la pista en rbx.
+	e.aqui(c.rtPanico)
+	e.movImm(rax, etiquetaTexto)
+	for _, r := range []int{rdx, rcx, rbx} {
+		e.push(r)
+		e.push(rax)
+	}
+	e.call(c.funciones["nucleo_panico"].entrada)
+}
+
+// emitirIguales compara dos valores de cualquier tipo, el de rax/rdx y el de
+// rcx/rbx. De tipos distintos nunca son iguales, igual que en el interprete.
+// Dos textos se comparan letra a letra en el preludio; dos regiones son
+// iguales si cubren la misma memoria.
+func (c *compiladorNucleo) emitirIguales() {
+	e := c.e
+	falso, textos := e.nueva(), e.nueva()
+	e.aqui(c.rtIguales)
+	e.cmp(rax, rcx)
+	e.jcc(siDistinto, falso)
+	e.cmpImm(rax, etiquetaTexto)
+	e.jcc(siIgual, textos)
+	e.cmp(rdx, rbx)
+	e.jcc(siDistinto, falso)
+	e.movImm(rdx, 1)
+	e.movImm(rax, etiquetaBooleano)
+	e.ret()
+	e.aqui(falso)
+	e.movImm(rdx, 0)
+	e.movImm(rax, etiquetaBooleano)
+	e.ret()
+	e.aqui(textos)
+	e.push(rdx)
+	e.push(rax)
+	e.push(rbx)
+	e.push(rcx)
+	e.call(c.funciones["nucleo_textos_iguales"].entrada)
+	e.addImm(rsp, 32)
+	e.ret()
+}
+
+// emitirRegion mira los tres datos que quien llama ha dejado en la pila, por
+// debajo de la vuelta.
+func (c *compiladorNucleo) emitirRegion() {
+	e := c.e
+	malDato, malAncho, vacia, fuera := e.nueva(), e.nueva(), e.nueva(), e.nueva()
+	e.aqui(c.rtRegion)
+	e.mov(rsi, rsp)
+	for i := int32(0); i < 3; i++ {
+		e.lee(rax, rsi, 8+16*i)
+		e.cmpImm(rax, etiquetaNumero)
+		e.jcc(siDistinto, malDato)
+	}
+	e.lee(rdi, rsi, 16)
+	e.lee(rcx, rsi, 32)
+	e.lee(rbx, rsi, 48)
+
+	bueno := e.nueva()
+	for _, ancho := range []int32{1, 2, 4, 8} {
+		e.cmpImm(rdi, ancho)
+		e.jcc(siIgual, bueno)
+	}
+	e.jmp(malAncho)
+	e.aqui(bueno)
+	e.cmpImm(rcx, 1)
+	e.jcc(siMenor, vacia)
+
+	e.cmpImm(rbx, 0)
+	e.jcc(siMenor, fuera)
+	e.cmpImm(rbx, memoriaVisible)
+	e.jcc(siMayor, fuera)
+	e.cmpImm(rcx, memoriaVisible)
+	e.jcc(siMayor, fuera)
+	e.mov(rax, rcx)
+	e.imul(rax, rdi)
+	e.add(rax, rbx)
+	e.cmpImm(rax, memoriaVisible)
+	e.jcc(siMayor, fuera)
+
+	e.mov(rax, rcx)
+	e.shl(rax, 16)
+	e.mov(rdx, rdi)
+	e.shl(rdx, 8)
+	e.add(rax, rdx)
+	e.addImm(rax, etiquetaRegion)
+	e.mov(rdx, rbx)
+	e.ret()
+	c.vuelveCon(malDato, regionSinNumeros)
+	c.vuelveCon(malAncho, anchoRaro)
+	c.vuelveCon(vacia, regionVacia)
+	c.vuelveCon(fuera, regionFuera)
+}
+
+func (c *compiladorNucleo) vuelveCon(sitio etiqueta, aviso int64) {
+	c.e.aqui(sitio)
+	c.e.movImm(rax, aviso)
+	c.e.ret()
+}
+
+// emitirCopia encuentra en la pila, por debajo de la vuelta, los cinco datos
+// de "copia_region".
+func (c *compiladorNucleo) emitirCopia() {
+	e := c.e
+	const (
+		cuantos = 8
+		desde2  = 24
+		origen  = 40
+		desde1  = 56
+		destino = 72
+	)
+	malNumero, malaRegion, otroAncho, fuera := e.nueva(), e.nueva(), e.nueva(), e.nueva()
+	e.aqui(c.rtCopia)
+	e.mov(rsi, rsp)
+	for _, sitio := range []int32{cuantos, desde2, desde1} {
+		e.lee(rax, rsi, sitio)
+		e.cmpImm(rax, etiquetaNumero)
+		e.jcc(siDistinto, malNumero)
+	}
+	for _, sitio := range []int32{origen, destino} {
+		e.lee(rdx, rsi, sitio)
+		e.andImm(rdx, 0xFF)
+		e.cmpImm(rdx, etiquetaRegion)
+		e.jcc(siDistinto, malaRegion)
+	}
+	e.lee(rcx, rsi, origen)
+	e.shl(rcx, 48)
+	e.lee(rbx, rsi, destino)
+	e.shl(rbx, 48)
+	e.cmp(rcx, rbx)
+	e.jcc(siDistinto, otroAncho)
+
+	e.lee(rcx, rsi, cuantos+8)
+	e.cmpImm(rcx, 0)
+	e.jcc(siMenor, fuera)
+	for _, par := range [][2]int32{{desde1, destino}, {desde2, origen}} {
+		e.lee(rbx, rsi, par[0]+8)
+		e.cmpImm(rbx, 1)
+		e.jcc(siMenor, fuera)
+		e.lee(rax, rsi, par[1])
+		e.shr(rax, 16)
+		// Por resta: sumar el inicio y la cuenta, que vienen de fuera, podria
+		// desbordar y dar por buena una copia que no lo es.
+		e.cmp(rcx, rax)
+		e.jcc(siMayor, fuera)
+		e.sub(rax, rcx)
+		e.addImm(rax, 1)
+		e.cmp(rbx, rax)
+		e.jcc(siMayor, fuera)
+	}
+
+	e.lee(rbx, rsi, origen)
+	e.shr(rbx, 8)
+	e.andImm(rbx, 0xFF)
+	e.lee(rax, rsi, desde1+8)
+	e.subImm(rax, 1)
+	e.imul(rax, rbx)
+	e.lee(rdi, rsi, destino+8)
+	e.add(rdi, rax)
+	e.lee(rax, rsi, desde2+8)
+	e.subImm(rax, 1)
+	e.imul(rax, rbx)
+	e.lee(rdx, rsi, origen+8)
+	e.add(rdx, rax)
+	e.imul(rcx, rbx)
+	e.mov(rsi, rdx)
+	e.mov(rbx, rcx)
+
+	atras, listo := e.nueva(), e.nueva()
+	e.cmp(rdi, rsi)
+	e.jcc(siMayor, atras)
+	e.bytes(0xFC) // cld
+	e.shr(rcx, 3)
+	e.bytes(0xF3, 0x48, 0xA5) // rep movsq
+	e.mov(rcx, rbx)
+	e.andImm(rcx, 7)
+	e.bytes(0xF3, 0xA4) // rep movsb
+	e.jmp(listo)
+	e.aqui(atras)
+	e.add(rdi, rbx)
+	e.add(rsi, rbx)
+	e.subImm(rdi, 1)
+	e.subImm(rsi, 1)
+	e.bytes(0xFD) // std
+	e.andImm(rcx, 7)
+	e.bytes(0xF3, 0xA4) // rep movsb
+	e.mov(rcx, rbx)
+	e.shr(rcx, 3)
+	e.subImm(rdi, 7)
+	e.subImm(rsi, 7)
+	e.bytes(0xF3, 0x48, 0xA5) // rep movsq
+	e.bytes(0xFC)             // cld
+	e.aqui(listo)
+	e.movImm(rax, etiquetaNada)
+	e.movImm(rdx, 0)
+	e.ret()
+	c.vuelveCon(malNumero, copiaSinNumeros)
+	c.vuelveCon(malaRegion, copiaSinRegiones)
+	c.vuelveCon(otroAncho, copiaDeOtroAncho)
+	c.vuelveCon(fuera, copiaFuera)
 }
 
 // Las 20 palabras del contexto de una tarea, de abajo arriba: los 15

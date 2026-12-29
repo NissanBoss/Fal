@@ -108,7 +108,12 @@ func (e *ensamblador) pop(r int)               { e.bytes(0x58 | byte(r)) }
 // movImm no toca las banderas, y el codigo de las comparaciones cuenta con
 // ello: pone el resultado a 0 entre el cmp y el salto.
 func (e *ensamblador) movImm(r int, v int64) {
-	if v >= -1<<31 && v < 1<<31 {
+	if v >= 0 && v < 1<<32 {
+		e.bytes(0xB8 | byte(r)) // mov r32, imm32: la mitad de arriba queda a cero
+		e.d32(uint32(v))
+		return
+	}
+	if v >= -1<<31 && v < 0 {
 		e.bytes(0x48, 0xC7, 0xC0|byte(r))
 		e.d32(uint32(int32(v)))
 		return
@@ -117,14 +122,15 @@ func (e *ensamblador) movImm(r int, v int64) {
 	e.d64(uint64(v))
 }
 
+// La direccion va en 32 bits, y toda la imagen cabe.
 func (e *ensamblador) movSimbolo(r int, simbolo string, mas int64) {
-	e.bytes(0x48, 0xB8|byte(r))
-	e.ref(8, simbolo, mas)
+	e.bytes(0xB8 | byte(r))
+	e.ref(4, simbolo, mas)
 }
 
 // leeAbs y guardaAbs van a una direccion fija sin tocar ningun otro registro:
 // es lo unico que se puede hacer al entrar en una interrupcion, cuando aun no
-// hay ninguno libre. La direccion va en 32 bits, y toda la imagen cabe.
+// hay ninguno libre.
 func (e *ensamblador) leeAbs(r int, simbolo string) {
 	e.bytes(0x48, 0x8B, 0x04|byte(r)<<3, 0x25)
 	e.ref(4, simbolo, 0)
@@ -152,15 +158,25 @@ func (e *ensamblador) devuelveAltos() {
 
 func (e *ensamblador) mov(dst, src int) { e.bytes(0x48, 0x89, 0xC0|byte(src)<<3|byte(dst)) }
 
-// lee y guarda usan siempre desplazamiento de 32 bits: asi rbp no necesita
-// el caso especial de mod=00. La base nunca es rsp, que pediria un byte SIB.
+// lee y guarda llevan siempre desplazamiento, de 8 o de 32 bits: asi rbp no
+// necesita el caso especial de mod=00. La base nunca es rsp, que pediria un
+// byte SIB.
 func (e *ensamblador) lee(dst, base int, desp int32) {
-	e.bytes(0x48, 0x8B, 0x80|byte(dst)<<3|byte(base))
-	e.d32(uint32(desp))
+	e.bytes(0x48, 0x8B)
+	e.memoria(dst, base, desp)
 }
 
 func (e *ensamblador) guarda(base int, desp int32, src int) {
-	e.bytes(0x48, 0x89, 0x80|byte(src)<<3|byte(base))
+	e.bytes(0x48, 0x89)
+	e.memoria(src, base, desp)
+}
+
+func (e *ensamblador) memoria(r, base int, desp int32) {
+	if desp >= -128 && desp < 128 {
+		e.bytes(0x40|byte(r)<<3|byte(base), byte(desp))
+		return
+	}
+	e.bytes(0x80 | byte(r)<<3 | byte(base))
 	e.d32(uint32(desp))
 }
 
@@ -187,6 +203,10 @@ func (e *ensamblador) shl(r int, n byte) { e.bytes(0x48, 0xC1, 0xE0|byte(r), n) 
 func (e *ensamblador) shr(r int, n byte) { e.bytes(0x48, 0xC1, 0xE8|byte(r), n) }
 
 func (e *ensamblador) opImm(extension byte, r int, v int32) {
+	if v >= -128 && v < 128 {
+		e.bytes(0x48, 0x83, 0xC0|extension<<3|byte(r), byte(v))
+		return
+	}
 	e.bytes(0x48, 0x81, 0xC0|extension<<3|byte(r))
 	e.d32(uint32(v))
 }

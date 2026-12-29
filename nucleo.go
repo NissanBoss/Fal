@@ -57,6 +57,7 @@ type bucleNucleo struct{ sigue, sale etiqueta }
 type panicoPendiente struct {
 	sitio                 etiqueta
 	mensaje, donde, pista string
+	deRutina              bool // el mensaje lo dice el numero que deja la rutina
 }
 
 // recogida es lo que hay que saber de un programa antes de traducirlo: sus
@@ -94,14 +95,19 @@ func nuevaRecogida(sitio string, integradas map[string][2]int, nueva func() etiq
 
 type compiladorNucleo struct {
 	recogida
-	e        *ensamblador
-	prueba   bool
-	textos   map[string]string
-	pilaRota etiqueta
-	rtLugar  etiqueta
-	rtLee    etiqueta
-	rtPon    etiqueta
-	rtLargo  etiqueta
+	e         *ensamblador
+	prueba    bool
+	textos    map[string]string
+	pilaRota  etiqueta
+	rtLugar   etiqueta
+	rtLee     etiqueta
+	rtPon     etiqueta
+	rtLargo   etiqueta
+	rtRegion  etiqueta
+	rtCopia   etiqueta
+	rtIguales etiqueta
+	rtPanico  etiqueta
+	rtAviso   etiqueta
 	// Las funciones que atienden alguna interrupcion. Cada una necesita su
 	// propia entrada, que guarda los registros y vuelve con iretq.
 	atenciones map[string]bool
@@ -164,6 +170,7 @@ func compilarImagen(fuente string, op opcionesNucleo) ([]byte, *ErrorFal) {
 		fallos:    map[string]bool{},
 	}
 	c.pilaRota, c.rtLugar, c.rtLee, c.rtPon, c.rtLargo = e.nueva(), e.nueva(), e.nueva(), e.nueva(), e.nueva()
+	c.rtRegion, c.rtCopia, c.rtIguales, c.rtPanico, c.rtAviso = e.nueva(), e.nueva(), e.nueva(), e.nueva(), e.nueva()
 	c.atenciones = map[string]bool{}
 
 	lineasPreludio := strings.Split(textoPreludio, "\n")
@@ -559,6 +566,11 @@ func (c *compiladorNucleo) terminarFuncion() {
 
 	for _, p := range c.pendientes {
 		e.aqui(p.sitio)
+		if p.deRutina {
+			e.movSimbolo(rcx, c.texto(p.donde), 0)
+			e.jmp(c.rtAviso)
+			continue
+		}
 		c.llamarPanico(p.mensaje, p.donde, p.pista)
 	}
 }
@@ -610,19 +622,31 @@ func (c *compiladorNucleo) panico(linea int, mensaje, pista string) etiqueta {
 	}
 	l := c.e.nueva()
 	c.yaAvisado[llave] = l
-	c.pendientes = append(c.pendientes, panicoPendiente{l, mensaje, donde, pista})
+	c.pendientes = append(c.pendientes, panicoPendiente{l, mensaje, donde, pista, false})
 	return l
+}
+
+// siFalla revienta si una rutina comun ha dejado en rax, en negativo, el
+// numero de uno de avisosDeRutina. Antes cada sitio llevaba escritos todos los que podian pasar, y
+// eso era la mitad de lo que ocupaba un programa.
+func (c *compiladorNucleo) siFalla(linea int) {
+	donde := c.donde(linea)
+	l, hay := c.yaAvisado[donde]
+	if !hay {
+		l = c.e.nueva()
+		c.yaAvisado[donde] = l
+		c.pendientes = append(c.pendientes, panicoPendiente{l, "", donde, "", true})
+	}
+	c.e.cmpImm(rax, 0)
+	c.e.jcc(siMenor, l)
 }
 
 func (c *compiladorNucleo) llamarPanico(mensaje, donde, pista string) {
 	e := c.e
-	for _, t := range []string{mensaje, donde, pista} {
-		e.movSimbolo(rdx, c.texto(t), 0)
-		e.push(rdx)
-		e.movImm(rax, etiquetaTexto)
-		e.push(rax)
-	}
-	e.call(c.funciones["nucleo_panico"].entrada)
+	e.movSimbolo(rdx, c.texto(mensaje), 0)
+	e.movSimbolo(rcx, c.texto(donde), 0)
+	e.movSimbolo(rbx, c.texto(pista), 0)
+	e.jmp(c.rtPanico)
 }
 
 // exige revienta si la etiqueta que hay en r no es la esperada.
