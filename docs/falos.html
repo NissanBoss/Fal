@@ -120,6 +120,15 @@
     con lo que costó.</p>
     <ol class="dias" reversed>
       <li>
+        <div class="pantalla"><img src="falos/dia-59.png" width="960" height="600" loading="lazy" alt="web en FalOS con la foto de un atardecer en Yellowstone dentro de la página, y debajo los tres repetidores de Tor por los que ha venido"></div>
+        <p class="cuando versalitas">Día 59 · 30 de diciembre</p>
+        <h3>FalOS pulsa enlaces y enseña fotos</h3>
+        <p>Con el tabulador o con el ratón vas de enlace en enlace, y antes de abrirlo ves a
+        dónde lleva de verdad. Las fotos salen dentro de la página, pero ninguna se baja
+        hasta que la pulsas: cada una le cuenta a un servidor que estás ahí mirando. Las de
+        un solo punto, que solo sirven para eso, ni las nombra.</p>
+      </li>
+      <li>
         <div class="pantalla"><img src="falos/dia-58.png" width="960" height="600" loading="lazy" alt="web en FalOS con la página .onion de Tor Project abierta: contesta 200, por Tor y cifrada hasta él, y es quien dice ser porque su dirección es su llave"></div>
         <p class="cuando versalitas">Día 58 · 29 de diciembre</p>
         <h3>FalOS abre los .onion</h3>
@@ -693,7 +702,7 @@ fal --arranca sistema.fal</pre>
     <h2>Lo que no hace todavía</h2>
     <ul class="todavia">
       <li>En un ordenador de verdad solo se ha probado en un portátil, y allí la red no se ha probado: la tarjeta Intel solo ha funcionado en QEMU.</li>
-      <li>El navegador solo enseña texto: ni imágenes, ni vídeo, ni enlaces que se pulsen. Con https comprueba quién contesta, pero no se entera de si un certificado se ha anulado antes de tiempo.</li>
+      <li>El navegador no tiene vídeo, ni JavaScript, ni formularios, así que no puedes buscar ni entrar en una cuenta. De las fotos lee PNG, JPEG y GIF. Con https comprueba quién contesta, pero no se entera de si un certificado se ha anulado antes de tiempo.</li>
       <li>Por Tor esconde tu dirección, pero no te mezcla con los demás como hace el Tor Browser, y nadie de fuera ha revisado el código. Los <code>.onion</code> que piden llave no se abren.</li>
       <li>Dentro de FalOS se programa con un trozo de Fal: sin decimales, ni listas, ni objetos.</li>
       <li>Es para aprender cómo funciona un sistema por dentro y probar ideas, no para usarlo cada día.</li>
