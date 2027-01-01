@@ -105,6 +105,8 @@ type compiladorNucleo struct {
 	rtLargo   etiqueta
 	rtRegion  etiqueta
 	rtCopia   etiqueta
+	rtBlake   etiqueta
+	usaBlake  bool
 	rtIguales etiqueta
 	rtPanico  etiqueta
 	rtAviso   etiqueta
@@ -170,6 +172,7 @@ func compilarImagen(fuente string, op opcionesNucleo) ([]byte, *ErrorFal) {
 		fallos:    map[string]bool{},
 	}
 	c.pilaRota, c.rtLugar, c.rtLee, c.rtPon, c.rtLargo = e.nueva(), e.nueva(), e.nueva(), e.nueva(), e.nueva()
+	c.rtBlake = e.nueva()
 	c.rtRegion, c.rtCopia, c.rtIguales, c.rtPanico, c.rtAviso = e.nueva(), e.nueva(), e.nueva(), e.nueva(), e.nueva()
 	c.atenciones = map[string]bool{}
 
@@ -302,21 +305,22 @@ var integradasNucleo = map[string][2]int{
 	"tablas_al_entrar":           {1, 1},
 	"tablas_al_volver":           {1, 1},
 
-	"contexto":         {0, 0},
-	"pon_contexto":     {1, 1},
-	"pila_de_entrada":  {1, 1},
-	"atiende_llamadas": {1, 1},
-	"atiende_fallos":   {1, 1},
-	"llama_al_sistema": {1, 3},
-	"incluye_programa": {1, 1},
-	"incluye_archivo":  {1, 1},
-	"mapa_de_puertos":  {0, 0},
-	"pon_palabra":      {2, 2},
-	"pon_doble":        {2, 2},
-	"lee_doble":        {1, 1},
-	"copia_region":     {5, 5},
-	"o_exclusivo":      {2, 2},
-	"suma_doble":       {2, 2},
+	"contexto":           {0, 0},
+	"pon_contexto":       {1, 1},
+	"pila_de_entrada":    {1, 1},
+	"atiende_llamadas":   {1, 1},
+	"atiende_fallos":     {1, 1},
+	"llama_al_sistema":   {1, 3},
+	"incluye_programa":   {1, 1},
+	"incluye_archivo":    {1, 1},
+	"huella_de_programa": {1, 1},
+	"mapa_de_puertos":    {0, 0},
+	"pon_palabra":        {2, 2},
+	"pon_doble":          {2, 2},
+	"lee_doble":          {1, 1},
+	"copia_region":       {5, 5},
+	"o_exclusivo":        {2, 2},
+	"suma_doble":         {2, 2},
 
 	"suma_cuadruple":        {2, 2},
 	"producto_cuadruple":    {2, 2},
@@ -327,6 +331,7 @@ var integradasNucleo = map[string][2]int{
 	"hay_azar":              {0, 0},
 	"azar_del_procesador":   {0, 0},
 	"gira_doble":            {2, 2},
+	"mezcla_blake":          {2, 2},
 }
 
 // Lo que no tiene sentido en un programa porque habla de cosas que solo
@@ -337,7 +342,8 @@ var integradasNucleo = map[string][2]int{
 var soloEnElNucleo = map[string]bool{
 	"atiende_interrupcion": true, "contexto": true, "pon_contexto": true, "pila_de_entrada": true,
 	"atiende_llamadas": true, "atiende_fallos": true, "incluye_programa": true,
-	"mapa_de_puertos": true, "inicio_de_la_entrada": true, "final_de_la_entrada": true,
+	"huella_de_programa": true,
+	"mapa_de_puertos":    true, "inicio_de_la_entrada": true, "final_de_la_entrada": true,
 	"inicio_de_los_descriptores": true, "final_de_los_descriptores": true,
 	"tablas_al_entrar": true, "tablas_al_volver": true, "borra_el_nucleo_y_sal": true,
 }

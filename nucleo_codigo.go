@@ -9,6 +9,7 @@ package main
 
 import (
 	"os"
+	"path"
 	"strings"
 )
 
@@ -403,6 +404,7 @@ var avisosDeRutina = [][2]string{
 	{`"copia_region" copia de una region a otra.`, ""},
 	{"Para copiar, las dos regiones tienen que tener el mismo ancho.", ""},
 	{"Esa copia se sale de una de las dos regiones.", ""},
+	{`"mezcla_blake" quiere dos regiones de 16 elementos de 8 bytes.`, ""},
 }
 
 const (
@@ -418,6 +420,7 @@ const (
 	copiaSinRegiones
 	copiaDeOtroAncho
 	copiaFuera
+	blakeSinDieciseis
 )
 
 // daNumero y daCondicion dicen que se sabe del resultado sin ejecutar nada.
@@ -1171,11 +1174,17 @@ func (c *compiladorNucleo) integrada(nombre string, args []Expresion, ln int) *E
 		e.mov(rdx, rax)
 		e.movImm(rax, etiquetaNumero)
 
+	case "mezcla_blake":
+		return c.mezclaBlake(args, ln)
+
 	case "incluye_programa":
 		return c.incluyePrograma(args[0], ln)
 
 	case "incluye_archivo":
 		return c.incluyeArchivo(args[0], ln)
+
+	case "huella_de_programa":
+		return c.huellaDePrograma(args[0], ln)
 	}
 	if strings.HasSuffix(nombre, "interrupciones") || nombre == "espera_interrupcion" {
 		e.movImm(rax, etiquetaNada)
@@ -1353,6 +1362,49 @@ func (c *compiladorNucleo) incluyeArchivo(arg Expresion, ln int) *ErrorFal {
 	return nil
 }
 
+// huellaDePrograma compila un programa como haria compila_programa y deja en la
+// imagen solo los 32 bytes de su BLAKE2b. El nucleo carga los programas de un
+// disco que cualquiera puede haber tocado, y con esto sabe si siguen siendo los
+// suyos sin tener que llevarlos dentro. Las rutas de lo que use el programa se
+// cuentan desde su carpeta, no desde la del nucleo: si no, saldria otra imagen.
+func (c *compiladorNucleo) huellaDePrograma(arg Expresion, ln int) *ErrorFal {
+	literal, es := arg.(*ExValor)
+	ruta := ""
+	if es {
+		ruta, es = literal.V.(string)
+	}
+	if !es {
+		return nuevoError(`"huella_de_programa" necesita la ruta escrita entre comillas.`, ln,
+			"Se calcula al compilar el sistema, asi que no puede salir de una cuenta.", ClaseValor)
+	}
+	numero, hay := c.incluidos["huella:"+ruta]
+	if !hay {
+		if c.leer == nil {
+			return nuevoError(`Aqui no hay archivos que leer para "huella_de_programa".`, ln, "", ClaseValor)
+		}
+		fuente, e := c.leer(ruta)
+		if e != nil {
+			return nuevoError(`No pude abrir el programa "`+ruta+`".`, ln,
+				"La ruta se cuenta desde la carpeta del sistema.", ClaseValor)
+		}
+		carpeta := path.Dir(ruta)
+		imagen, err := compilarImagen(quitarBOM(fuente), opcionesNucleo{programa: true,
+			leer: func(incluida string) (string, error) { return c.leer(path.Join(carpeta, incluida)) }})
+		if err != nil {
+			err.Mensaje = ruta + ", linea " + itoa(err.Linea) + ": " + err.Mensaje
+			err.Linea = ln
+			return err
+		}
+		huella := blake2b256(imagen)
+		numero = len(c.imagenes)
+		c.incluidos["huella:"+ruta] = numero
+		c.imagenes = append(c.imagenes, huella[:])
+	}
+	c.e.movImm(rax, 32<<16|1<<8|etiquetaRegion)
+	c.e.movSimbolo(rdx, "programa:"+itoa(numero), 0)
+	return nil
+}
+
 // copiaRegion copia n elementos de una region a otra de golpe, con las mismas
 // comprobaciones que un "elemento": subir una pantalla entera de uno en uno se
 // ve bajar la imagen a saltos. Se puede pisar a si misma: si el destino va
@@ -1370,6 +1422,86 @@ func (c *compiladorNucleo) copiaRegion(args []Expresion, ln int) *ErrorFal {
 	e.addImm(rsp, 80)
 	c.siFalla(ln)
 	return nil
+}
+
+// mezclaBlake da las doce rondas de BLAKE2b a una region de 16 palabras de 8
+// bytes con las 16 de un bloque. Escrita en Fal, comprobar un programa de 900
+// KB antes de lanzarlo tardaba dos segundos en QEMU; asi, una decima.
+func (c *compiladorNucleo) mezclaBlake(args []Expresion, ln int) *ErrorFal {
+	e := c.e
+	for _, a := range args {
+		if err := c.expr(a); err != nil {
+			return err
+		}
+		e.push(rdx)
+		e.push(rax)
+	}
+	c.usaBlake = true
+	e.call(c.rtBlake)
+	e.addImm(rsp, 32)
+	c.siFalla(ln)
+	return nil
+}
+
+// emitirBlake deja las rondas desenrolladas: en cada vuelta las cuatro
+// palabras que se mezclan pasan por rax, rbx, rcx y rdx, y el resto espera en
+// la region, que no hay registros para las dieciseis.
+func (c *compiladorNucleo) emitirBlake() {
+	e := c.e
+	const mensaje, estado = 8, 24
+	mal := e.nueva()
+	e.aqui(c.rtBlake)
+	e.mov(rbx, rsp)
+	for _, sitio := range []int32{mensaje, estado} {
+		e.lee(rax, rbx, sitio)
+		e.movImm(rcx, 16<<16|8<<8|etiquetaRegion)
+		e.cmp(rax, rcx)
+		e.jcc(siDistinto, mal)
+	}
+	e.lee(rdi, rbx, mensaje+8)
+	e.lee(rsi, rbx, estado+8)
+	gira := func(r int, n byte) { e.bytes(0x48, 0xC1, 0xC8|byte(r), n) } // ror r64, n
+	suma := func(r int, palabra byte) {                                  // add r64, [rdi+palabra*8]
+		e.bytes(0x48, 0x03)
+		e.memoria(r, rdi, int32(palabra)*8)
+	}
+	mezcla := func(a, b, c, d int32, x, y byte) {
+		e.lee(rax, rsi, a*8)
+		e.lee(rbx, rsi, b*8)
+		e.lee(rcx, rsi, c*8)
+		e.lee(rdx, rsi, d*8)
+		e.add(rax, rbx)
+		suma(rax, x)
+		e.xor(rdx, rax)
+		gira(rdx, 32)
+		e.add(rcx, rdx)
+		e.xor(rbx, rcx)
+		gira(rbx, 24)
+		e.add(rax, rbx)
+		suma(rax, y)
+		e.xor(rdx, rax)
+		gira(rdx, 16)
+		e.add(rcx, rdx)
+		e.xor(rbx, rcx)
+		gira(rbx, 63)
+		e.guarda(rsi, a*8, rax)
+		e.guarda(rsi, b*8, rbx)
+		e.guarda(rsi, c*8, rcx)
+		e.guarda(rsi, d*8, rdx)
+	}
+	for ronda := range 12 {
+		s := &sigmaBlake[ronda%10]
+		for i := range int32(4) {
+			mezcla(i, 4+i, 8+i, 12+i, s[2*i], s[2*i+1])
+		}
+		for i := range int32(4) {
+			mezcla(i, 4+(i+1)%4, 8+(i+2)%4, 12+(i+3)%4, s[8+2*i], s[9+2*i])
+		}
+	}
+	e.movImm(rax, etiquetaNada)
+	e.movImm(rdx, 0)
+	e.ret()
+	c.vuelveCon(mal, blakeSinDieciseis)
 }
 
 func (c *compiladorNucleo) puerto(etiq, dato, ln int) {
@@ -1611,6 +1743,9 @@ func (c *compiladorNucleo) emitirRutinas() {
 	c.emitirIguales()
 	c.emitirRegion()
 	c.emitirCopia()
+	if c.usaBlake {
+		c.emitirBlake()
+	}
 
 	// rtAviso llega con el numero del aviso en rax y la linea en rcx.
 	e.aqui(c.rtAviso)
@@ -1892,6 +2027,12 @@ func (c *compiladorNucleo) salirDeAtencion() {
 	e.jcc(siIgual, sigue)
 	e.bytes(0x0F, 0x22, 0xD8) // mov cr3, rax
 	e.aqui(sigue)
+	// Los segmentos no los guarda nadie. En 64 bits no sirven para nada, pero
+	// un programa puede dejar ahi un numero y el siguiente lo leeria.
+	e.bytes(0x31, 0xC0) // xor eax, eax
+	for _, segmento := range []byte{0xD8, 0xC0, 0xE0, 0xE8} {
+		e.bytes(0x8E, segmento) // ds, es, fs, gs
+	}
 	e.devuelveAltos()
 	for _, r := range []int{rdi, rsi, rbp, rbx, rdx, rcx, rax} {
 		e.pop(r)

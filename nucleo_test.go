@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -770,6 +772,63 @@ fin
 	}
 }
 
+// Lo que el nucleo no guarda al cambiar de programa, un programa no lo puede
+// tocar: si pudiera, dos se pasarian datos por ahi. Van en codigo maquina
+// porque Fal no usa nada de esto.
+func TestNucleoRegistrosQueNadieGuarda(t *testing.T) {
+	prohibidas := []struct{ nombre, codigo, fallo string }{
+		{"fldz", "\xD9\xEE", "7"},
+		{"movd mm0", "\x0F\x6E\xC0", "6"},
+		{"movd xmm0", "\x66\x0F\x6E\xC0", "6"},
+		{"xgetbv", "\x31\xC9\x0F\x01\xD0", "6"},
+		{"syscall", "\x0F\x05", "6"},
+		{"rdtsc", "\x0F\x31", "13"},
+	}
+	programa := anillo3 + `
+funcion suelta con codigo
+    comparte entrada
+    elemento 1 de paginas es memoria mas USUARIO
+    hoja es region con memoria y 4096
+    para cada i desde 1 hasta largo de codigo
+        elemento i de hoja es elemento i de codigo
+    fin
+    entrada es 805306368
+    usa_tablas con raiz
+    llama_al_sistema con 99
+fin
+`
+	archivos := map[string]string{
+		// fs y ds a 0x23, una llamada, y los dos que hayan quedado, mas 48
+		"segmentos.bin": "\xB8\x23\x00\x00\x00\x8E\xE0\x8E\xD8" +
+			"\xB8\x01\x00\x00\x00\xBF\x30\x00\x00\x00\xCD\x80" +
+			"\x8C\xE0\x8D\x78\x30\xB8\x01\x00\x00\x00\xCD\x80" +
+			"\x8C\xD8\x8D\x78\x30\xB8\x01\x00\x00\x00\xCD\x80" +
+			"\x31\xC0\x31\xFF\xCD\x80",
+	}
+	quiere := ""
+	for i, p := range prohibidas {
+		archivo := fmt.Sprintf("%d.bin", i)
+		archivos[archivo] = p.codigo + "\x31\xC0\x31\xFF\xCD\x80"
+		programa += "escribe \"" + p.nombre + "\"\nsuelta con (incluye_archivo de \"" + archivo + "\")\n"
+		quiere += p.nombre + "\nfallo\n" + p.fallo + "\n"
+	}
+	programa += "suelta con (incluye_archivo de \"segmentos.bin\")\n"
+	salida, reventado := arrancarConProgramas(t, programa, archivos)
+	if reventado {
+		t.Fatalf("el nucleo se paro:\n%s", salida)
+	}
+	for _, q := range strings.SplitAfter(quiere, "\n") {
+		i := strings.Index(salida, q)
+		if i < 0 {
+			t.Fatalf("no aparece %q donde tocaba; queda:\n%s", q, salida)
+		}
+		salida = salida[i+len(q):]
+	}
+	if !strings.Contains(salida, "000salio con\n0\n") {
+		t.Errorf("un segmento no vuelve a cero:\n%q", salida)
+	}
+}
+
 func TestNucleoProgramasNoCompilan(t *testing.T) {
 	casos := []struct {
 		nombre, sistema, archivo, espera string
@@ -935,6 +994,53 @@ escribe "no deberia llegar"
 	}
 }
 
+// La huella que lleva el nucleo tiene que ser la de los bytes que salen al
+// compilar el programa por su cuenta, con lo que usa buscado desde su carpeta.
+func TestNucleoHuellaDePrograma(t *testing.T) {
+	archivos := map[string]string{
+		"programas/suma.fal": "usa \"../comun/dos.fal\"\nllama_al_sistema con 1 y (dos)\n",
+		"comun/dos.fal":      "funcion dos\n    devuelve 2\nfin\n",
+	}
+	suelta, err := compilarImagen(archivos["programas/suma.fal"], opcionesNucleo{programa: true,
+		leer: func(ruta string) (string, error) { return leerDe(archivos)(path.Join("programas", ruta)) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	huella := blake2b256(suelta)
+	espera := ""
+	for _, b := range huella {
+		espera += itoa(int(b)) + "\n"
+	}
+	salida, _ := arrancarConProgramas(t, `
+para cada b en huella_de_programa de "programas/suma.fal"
+    escribe b
+fin
+`, archivos)
+	if !strings.HasPrefix(salida, espera) {
+		t.Errorf("sale\n%s\ny tocaba\n%s", salida, espera)
+	}
+}
+
+func TestBlake2b256(t *testing.T) {
+	largo := make([]byte, 513)
+	for i := range largo {
+		largo[i] = byte(i)
+	}
+	largo[512] = 'x'
+	casos := []struct{ datos, huella string }{
+		{"", "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"},
+		{"abc", "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"},
+		{strings.Repeat("a", 128), "ae2aa48507885c4c950fb809b2076f959cde9f8ea6da260d9a3587df33dac450"},
+		{strings.Repeat("a", 256), "eae4d3a7627549b383179dc18049964f91a6fed14c9f3fb26705eda3eeda5558"},
+		{string(largo), "52fde97e5b78a95fde3d3f1c39b9cb798927e3568418aef1f5c596eea0b082f0"},
+	}
+	for _, caso := range casos {
+		if sale := fmt.Sprintf("%x", blake2b256([]byte(caso.datos))); sale != caso.huella {
+			t.Errorf("con %d bytes sale %s", len(caso.datos), sale)
+		}
+	}
+}
+
 func TestNucleoIncluyeArchivo(t *testing.T) {
 	salida, reventado := arrancarConProgramas(t, anillo3+`
 letra es incluye_archivo de "letra.txt"
@@ -1078,6 +1184,45 @@ escribe mitad_alta con 4294967296
 	quiero := "-9223372036854775808\n0\n-3\n-1\n-9223372036854775808\n-3\n4294967295\n4294967295\n1\n"
 	if salida != quiero {
 		t.Errorf("las cuentas de 64 bits no dan:\n%q", salida)
+	}
+}
+
+// Un bloque de BLAKE2b hecho en la maquina tiene que dar lo mismo que en Go.
+func TestNucleoMezclaBlake(t *testing.T) {
+	iv := ""
+	for i, x := range ivBlake {
+		numero := strings.Replace(itoa(int(int64(x))), "-", "0 menos ", 1)
+		iv += fmt.Sprintf("elemento %d de v es %s\nelemento %d de v es %s\n", i+1, numero, i+9, numero)
+	}
+	salida, reventado := arrancarEnQemu(t, `
+v es region con final_del_nucleo y 16 y 8
+m es region con final_del_nucleo mas 128 y 16 y 8
+`+iv+`
+para cada i desde 1 hasta 16
+    elemento i de m es 0
+fin
+elemento 1 de m es 6513249
+elemento 1 de v es o_exclusivo_cuadruple con (elemento 1 de v) y 16842784
+uno es elemento 1 de v
+elemento 13 de v es o_exclusivo_cuadruple con (elemento 13 de v) y 3
+elemento 15 de v es o_exclusivo_cuadruple con (elemento 15 de v) y (0 menos 1)
+mezcla_blake con v y m
+escribe o_exclusivo_cuadruple con uno y (o_exclusivo_cuadruple con (elemento 1 de v) y (elemento 9 de v))
+escribe elemento 1 de m
+`)
+	huella := blake2b256([]byte("abc"))
+	quiero := fmt.Sprintf("%d\n6513249\n", int64(binary.LittleEndian.Uint64(huella[:])))
+	if reventado || salida != quiero {
+		t.Errorf("la mezcla da %q y tocaba %q", salida, quiero)
+	}
+	for _, mala := range []string{
+		"mezcla_blake con (region con final_del_nucleo y 15 y 8) y (region con final_del_nucleo y 16 y 8)",
+		"mezcla_blake con (region con final_del_nucleo y 16 y 8) y (region con final_del_nucleo y 16 y 4)",
+		`mezcla_blake con 3 y "a"`,
+	} {
+		if salida, reventado := arrancarEnQemu(t, mala); !reventado {
+			t.Errorf("%s no revento:\n%q", mala, salida)
+		}
 	}
 }
 

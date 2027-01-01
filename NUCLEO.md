@@ -78,6 +78,7 @@ Para la parte entera está `cociente con 7 y 2`, y para lo que sobra,
 | `o_exclusivo_cuadruple con a y b` | el o exclusivo de los 64 bits enteros |
 | `gira_cuadruple con x y n` | gira `x` `n` bits a la izquierda dentro de 64 bits |
 | `mitad_baja de x`, `mitad_alta de x` | los 32 bits de abajo o los de arriba, sin signo |
+| `mezcla_blake con v y m` | las doce rondas de BLAKE2b sobre `v`, con el bloque `m`: dos regiones de 16 elementos de 8 bytes |
 | `hay_azar` | si el procesador tiene generador de azar (RDRAND) |
 | `azar_del_procesador` | 64 bits al azar del procesador; si no lo tiene, revienta |
 | `copia_region con d y i y o y j y n` | copia `n` elementos de `o` desde `j` a `d` desde `i`, de golpe y comprobado |
@@ -94,6 +95,7 @@ Para la parte entera está `cociente con 7 y 2`, y para lo que sobra,
 | `hay_no_ejecutar` | si el procesador sabe prohibir que se ejecute una página |
 | `usa_tablas con d` | pasa a usar las tablas de páginas que empiezan en `d` |
 | `incluye_programa de "ruta"` | compila otro `.fal` como programa y lo mete en la imagen |
+| `huella_de_programa de "ruta"` | compila otro `.fal` como programa y mete en la imagen solo los 32 bytes de su BLAKE2b, para reconocerlo cuando llegue de un disco |
 | `incluye_archivo de "ruta"` | mete un archivo en la imagen y da una región de bytes de solo lectura |
 | `atiende_llamadas con f` | `f` atiende las llamadas al sistema de los programas |
 | `atiende_fallos con f` | `f` atiende lo que rompan los programas |
@@ -253,6 +255,12 @@ se le dice al procesador dónde acaba, y el contexto de un programa recién
 hecho va 160 bytes por debajo. La función que atiende la interrupción no corre
 ahí sino en una pila aparte, una sola para todo el sistema, como en seL4: las
 interrupciones están cerradas mientras dura y nada la pisa.
+
+Lo que no está en esas 20 palabras no se guarda, así que se cierra: si no, un
+programa leería ahí lo que dejó el anterior. La coma flotante, MMX y SSE están
+apagadas desde el arranque, las haya encendido o no el firmware, y usarlas es
+la excepción 7 o la 6; leer el contador de ciclos (`rdtsc`) es la 13; `syscall`
+no existe, y ds, es, fs y gs vuelven siempre a cero.
 
 ### Que los programas no vean el núcleo
 

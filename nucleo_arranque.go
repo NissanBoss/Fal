@@ -108,8 +108,13 @@ func emitirArranque(e *ensamblador, principal etiqueta, prueba bool) {
 	e.bytes(0xB8)
 	e.ref(4, "pml4", 0)
 	e.bytes(0x0F, 0x22, 0xD8) // mov cr3, eax
+	// De lo que traiga cr4 solo se queda el aviso de averias. Arrancando por
+	// UEFI llegaba con los registros de SSE encendidos: nadie los guarda al
+	// cambiar de programa, asi que lo que uno dejaba en ellos lo leia otro.
+	// TSD les quita el contador de ciclos, que solo les sirve para medir.
 	e.bytes(0x0F, 0x20, 0xE0) // mov eax, cr4
-	e.bytes(0x83, 0xC8, 0x20) // or eax, PAE
+	e.bytes(0x83, 0xE0, 0x40) // and eax, MCE
+	e.bytes(0x83, 0xC8, 0x24) // or eax, PAE | TSD
 	e.bytes(0x0F, 0x22, 0xE0) // mov cr4, eax
 	// Se enciende el bit que prohibe ejecutar una pagina si el procesador lo
 	// tiene: con el apagado, una tabla que lo use es una tabla invalida. Las
@@ -120,6 +125,7 @@ func emitirArranque(e *ensamblador, principal etiqueta, prueba bool) {
 	e.bytes(0xB9, 0x80, 0x00, 0x00, 0xC0)       // mov ecx, EFER
 	e.bytes(0x0F, 0x32)                         // rdmsr
 	e.bytes(0x0D, 0x00, 0x01, 0x00, 0x00)       // or eax, modo largo
+	e.bytes(0x83, 0xE0, 0xFE)                   // and eax, sin syscall: la puerta es int 0x80
 	e.bytes(0xF7, 0xC6, 0x00, 0x00, 0x10, 0x00) // test esi, NX
 	e.bytes(0x74, 0x0C)                         // jz +12
 	e.bytes(0x0D, 0x00, 0x08, 0x00, 0x00)       // or eax, NX
@@ -130,8 +136,9 @@ func emitirArranque(e *ensamblador, principal etiqueta, prueba bool) {
 	e.bytes(0x0F, 0x20, 0xC0) // mov eax, cr0
 	// Paginacion y modo protegido, y que el nucleo tambien respete las
 	// paginas de solo lectura (WP): sin ese bit, el procesador solo se las
-	// hace respetar a los programas.
-	e.bytes(0x0D, 0x01, 0x00, 0x01, 0x80) // or eax, 0x80010001
+	// hace respetar a los programas. Y sin coma flotante (EM): Fal no la usa,
+	// y sus registros tampoco los guarda nadie.
+	e.bytes(0x0D, 0x05, 0x00, 0x01, 0x80) // or eax, 0x80010005
 	e.bytes(0x0F, 0x22, 0xC0)             // mov cr0, eax
 	e.bytes(0x0F, 0x01, 0x15)
 	e.ref(4, "gdtr", 0) // lgdt [gdtr]
